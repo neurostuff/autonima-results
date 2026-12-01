@@ -141,7 +141,10 @@ def main(argv=None) -> int:
     # A review run by autonima-skills is read with that package's own ledger, which its workspace
     # lock names: the frozen benchmark copy computes decision hashes differently and does not know
     # the newer review.yaml settings. compare.py's `import ledger` then finds this one.
-    lock = review.parent / ".autonima-skills.lock"
+    # The workspace is the review's parent, or the review itself when it was run at the workspace's
+    # root (interactive-records-er).
+    lock = next((d / ".autonima-skills.lock" for d in (review.parent, review)
+                 if (d / ".autonima-skills.lock").exists()), review.parent / ".autonima-skills.lock")
     if lock.exists():
         sys.path.insert(0, str(Path(json.loads(lock.read_text())["package"]) / "skills" / "cbma-review" / "scripts"))
         import ledger  # noqa: F401,E402
