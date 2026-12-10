@@ -24,7 +24,7 @@ Synthesizer mark is the plugin icon (`.claude-plugin/icon.png` in the Synthesize
 
 | Scene | On screen | Source |
 |---|---|---|
-| Problem: by hand | 1,000+ hours; 1 year+ | Allen & Olkin, JAMA 1999 (mean 1,139 hours); Borah et al., BMJ Open 2017 (mean 67.3 weeks). Both are about systematic reviews in medicine, as the footer says |
+| Problem: by hand | 1,000+ hours | Allen & Olkin, JAMA 1999 (mean 1,139 hours), about systematic reviews in medicine, as the footer says |
 | Problem: Compose | 82,000+ studies | Compose home page on 2026-12-10: 82,055 studies, 6,677,980 coordinates (`assets/site_compose_home.png`) |
 | Problem: automated | “An automated meta-analysis of 247 studies” | neurosynth.org, term “emotion regulation”, captured 2026-12-10 (`assets/site_neurosynth_term.png`) |
 | In your agent | Claude, Codex, Gemini, Cursor, Antigravity | the Synthesizer README's install section |
@@ -37,7 +37,6 @@ Synthesizer mark is the plugin icon (`.claude-plugin/icon.png` in the Synthesize
 | Why better: maps | Synthesizer: Dice 0.73, r 0.91. Keyword-based: Dice 0.42, r 0.52 | `assets/map_scores.json` from `render_brains.py`. The Synthesizer values match `reports/neurostore_skills/emotion_regulation_2022_records/score.json` (0.7348, 0.9055). The keyword map is the manuscript's fixed-pool baseline for this project (all analyses of all studies the search matched, run v4) |
 | Why better: maps | “Morawetz et al., 2022” | the expert meta-analysis in NeuroMetaBench, named in the Synthesizer quick start |
 | Evidence | 26 of 27; r² 0.56 vs 0.44 | `autonima-paper/reports/cross_project_best_baseline.csv` (paper v1.0): 27 meta-analyses in 8 reviews, against the best available search-only baseline |
-| Evidence | r = 0.91 and 0.87; the other two maps 0.66 and 0.71 | the Synthesizer README's benchmark table and the emotion regulation example |
 | Evidence, footer | no significant loss of accuracy in 3 of 3 agent setups | the Synthesizer README: screening F1 P ≥ 0.25, map r² P ≥ 0.16 (map r² and final recall were slightly lower in all three) |
 | Get started | the two `/plugin` commands | the Synthesizer README |
 
@@ -52,12 +51,13 @@ Synthesizer mark is the plugin icon (`.claude-plugin/icon.png` in the Synthesize
 
 ## Wording to check before publishing
 
-- **“No new subscription.”** A coding-agent subscription is still needed, and larger reviews
+- **“You don't need separate API keys or a new subscription.”** A coding-agent subscription is still needed, and larger reviews
   usually need a paid plan. The scene's footer says so.
 - **“In a fraction of the time.”** No timing was measured for the example review; the claim is
   relative to the 1,000-hour figure for a manual review.
 - **The rigor-against-speed chart** is a positioning sketch, not data.
-- **“We tested the approach.”** The 27-meta-analysis benchmark ran AutoNIMA, the pipeline that
+- **“We validated the approach.”** The 27-meta-analysis benchmark ran AutoNIMA, the pipeline that
   Synthesizer implements as agent skills. The footer says so, and adds the agent-skills result.
-- **“At up to 0.91.”** That is the best of four maps from two reviews; all four are on screen.
+- **“Often taking over a thousand hours.”** The source is a mean of 1,139 hours for systematic
+  reviews in medicine, not a figure for neuroimaging meta-analyses.
 - **Free-tier ElevenLabs audio** needs attribution and is for non-commercial use.
