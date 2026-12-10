@@ -50,37 +50,45 @@ VOICE = "Bella"
 # Written for the ear: short sentences, one idea each. Keys are the beats make_video.py times its
 # scenes to, in order. Numbers are spelled the way they should be said.
 LINES = {
-    "title": "Meet Synthesizer. The newest member of the Neurosynth family.",
-    "why": ("No single brain imaging study is definitive. Meta-analysis combines hundreds of them, to show "
-            "what holds up."),
-    "manual": "But doing one by hand is slow. It can take more than a thousand hours.",
-    "compose": ("We built Neurosynth Compose to streamline that work. But a careful review is still a major "
-                "commitment."),
-    "auto": ("The original Neurosynth takes the opposite approach: an automated map, in seconds. But it matches "
-             "papers by keyword, and pools every result they report."),
-    "intro": "Today, we're introducing Synthesizer: agentic, systematic meta-analysis for neuroimaging.",
-    "agent": ("It uses state-of-the-art AI agents to review the papers for you. And it runs in the coding "
-              "agent you already use: Claude, Codex, Gemini, and others. No API keys. No new subscription."),
-    "chat": "Getting started is easy. Just describe your meta-analysis, in plain language.",
-    "plan": "The agent plans the review with you: where to search, who to include, and which maps to make.",
-    "protocol": ("Your answers become numbered criteria. Once you confirm them, they're registered as the "
-                 "protocol, before any paper is judged."),
-    "pilot": ("Next comes a pilot, on a small sample. A review page shows every decision beside its evidence. "
-              "You agree or disagree, then refine the rules."),
-    "judges": ("The judges are separate, isolated agents, working only from the registered protocol. Any change "
-               "to the rules is a recorded amendment, so your review stays transparent, traceable, and "
-               "reproducible."),
-    "run": ("When the rules are final, run the full review. Synthesizer screens the literature, selects the "
-            "analyses, and builds your maps, in a fraction of the time."),
-    "how": ("Why does this beat earlier automated tools? Two reasons. It applies your own criteria, like a "
-            "manual review. And it selects individual analyses, instead of pooling everything."),
-    "example": ("Take this emotion regulation study. It reports seven analyses. Synthesizer sends one to the "
-                "up-regulation map, one to down-regulation, and excludes the other five, each with a reason."),
-    "maps": "The result: a map that closely matches the experts'. The keyword-based map is much further off.",
-    "validation": ("We tested the approach on Neuro-Meta-Bench, a benchmark of expert meta-analyses. In "
-                   "twenty-six of twenty-seven, it came closer to the experts' map than search-only automation."),
-    "cta": "Try it today. Add the Synthesizer plugin to your agent, and describe your first review.",
-    "outro": "Synthesizer. Part of the Neurosynth family.",
+    "title": "This is Synthesizer, the newest addition to the Neurosynth family.",
+    "why": ("No single neuroimaging study tells the whole story. Meta-analysis combines findings across "
+            "hundreds of papers to see what actually holds up."),
+    "manual": "The catch is that doing one by hand is slow, often taking over a thousand hours.",
+    "compose": ("We built Neurosynth Compose to make manual reviews much more manageable, though running "
+                "one carefully is still a big commitment."),
+    "auto": ("At the other extreme, the original Neurosynth gives you an automated map in seconds, but it "
+             "matches papers by keyword and pools every result they report."),
+    "intro": ("To bridge that gap, we're introducing Synthesizer, an agentic workflow for systematic "
+              "neuroimaging meta-analysis."),
+    "agent": ("It uses AI agents to screen the literature right inside the coding agent you already use, "
+              "like Claude, Codex, Gemini, and others. You don't need separate API keys or a new "
+              "subscription."),
+    "chat": "Getting started is straightforward: you just describe your meta-analysis in plain language.",
+    "plan": ("The agent plans the review with you, working out where to search, which populations to "
+             "include, and which meta-analyses to run."),
+    "protocol": ("Your answers become explicit, numbered criteria. Once you confirm them, they're locked "
+                 "in as a registered protocol before a single paper is judged."),
+    "pilot": ("Next, it runs a pilot on a small sample. A review page shows each decision alongside its "
+              "evidence, so you can agree or disagree and refine the rules."),
+    "judges": ("Under the hood, the judges are separate, isolated agents working strictly from the "
+               "registered protocol. Any rule change is logged as a formal amendment, keeping the review "
+               "transparent, traceable, and reproducible."),
+    "run": ("Once the protocol is finalized, you run the full review. Synthesizer screens the papers, "
+            "selects the analyses, and builds your maps in a fraction of the time."),
+    "how": ("There are two main reasons this works better than earlier automated tools. First, it applies "
+            "your own criteria, like a manual review. And second, it selects individual analyses instead "
+            "of pooling everything."),
+    "example": ("Take this emotion regulation study, for example. It reports seven analyses. Synthesizer "
+                "routes one to the up-regulation map, one to down-regulation, and excludes the other five, "
+                "recording a reason for each."),
+    "maps": ("The result is a map that closely matches the expert meta-analysis, while a keyword-based "
+             "approach ends up much further off."),
+    "validation": ("We validated the approach on Neuro-Meta-Bench, a benchmark of published expert "
+                   "meta-analyses. In twenty-six out of twenty-seven cases, it came closer to the expert "
+                   "map than search-only automation."),
+    "cta": ("It's free and open source. To try it out, just add the Synthesizer plugin to your coding "
+            "agent and describe your first review."),
+    "outro": "That's Synthesizer, part of the Neurosynth family.",
 }
 
 
