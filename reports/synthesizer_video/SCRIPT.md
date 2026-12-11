@@ -8,6 +8,14 @@ The narration lives in `narration.py` (`LINES`); the table below matches it. Sec
 are the estimates made before voicing; `python3 make_video.py --schedule` prints the real times.
 The “On screen” column matches `make_video.py`.
 
+## Visual revision 5 (2026-12-10)
+
+Narration unchanged. The walkthrough is now one continuous, screencast-style session (app window,
+scrolling transcript, mouse pointer, real review and results pages opening over it); the agent
+scene shows judges at work instead of three text columns; the two problem scenes and the ending
+carry less text and fill more of the frame. No footnotes, by choice: the claims are in the docs
+and the paper.
+
 ## Changed in revision 4
 
 - **Tightened to ~2 minutes (16 scenes → 9 scenes, 422 words → 294 words):**
@@ -35,18 +43,18 @@ The “On screen” column matches `make_video.py`.
 | Beat | Narration | Speech | On screen |
 |---|---|---|---|
 | `title` | This is Synthesizer, the newest addition to the Neurosynth family. | ~4 s | Deep-navy hero: new Synthesizer mark and serif/sans wordmark, tagline, brain map in a subtle glowing slate pill. Bottom band: “PART OF THE NEUROSYNTH FAMILY” pairing Neurosynth Compose (manual) and Synthesizer (agentic). |
-| `compose` | Rigorous neuroimaging meta-analysis by hand can take over a thousand hours. We built Neurosynth Compose to help, but screening hundreds of papers yourself is still a big commitment. | ~11 s | Cool-slate slide: `1,000+ hours` stat badge, Neurosynth Compose header + live home page in a browser frame, and “Still a big commitment” callout card. |
-| `auto` | At the other extreme, the original Neurosynth gives you a map in seconds. The tradeoff is noise: keyword matching pulls in irrelevant papers, and pooling every result mixes unrelated contrasts together. | ~13 s | The `neurosynth.org` page for “emotion regulation”, clean “Neurosynth” wordmark (no circuit-brain icon), one green plus (a map in seconds), and two clear red downside cards. |
+| `compose` | Rigorous neuroimaging meta-analysis by hand can take over a thousand hours. We built Neurosynth Compose to help, but screening hundreds of papers yourself is still a big commitment. | ~11 s | One figure (1,000+ hours) counts up; the live Compose home page in a browser frame; then a grid of paper tiles that turn blue one at a time, and “Still a big commitment”. |
+| `auto` | At the other extreme, the original Neurosynth gives you a map in seconds. The tradeoff is noise: keyword matching pulls in irrelevant papers, and pooling every result mixes unrelated contrasts together. | ~13 s | The neurosynth.org page for “emotion regulation”. Three large lines, nothing under them: a map in seconds; keyword matching pulls in irrelevant papers; pooling mixes unrelated contrasts. |
 | `intro` | To bridge that gap, we built Synthesizer, an agentic workflow for systematic neuroimaging meta-analysis. | ~6 s | Deep-navy pivot: “Introducing Synthesizer” beside the rigor-against-speed chart (Compose, Neurosynth, and Synthesizer arriving in the top-right corner). |
-| `agent` | AI agents handle the screening right inside the coding agent you already use, like Claude, Codex, Gemini, and others, with no API keys or new subscription. | ~10 s | Chips for Claude, Codex, Gemini, Cursor, Antigravity + three crisp cards (AI agents screen the literature, no API keys, no new subscription). |
-| `chat` | To start, just describe your meta-analysis in plain language. | ~4 s | Continuous 5-step rail on step 1 (**Describe**). Chat window types and sends “I want to run a meta-analysis on emotion regulation”. |
-| `plan` | The agent plans the review with you: where to search, which populations to include, and which meta-analyses to run. | ~7 s | Step 2 (**Plan**). The three planning questions appear with the example answers. |
-| `protocol` | Those choices become numbered criteria, locked into a registered protocol before any paper is screened. | ~6 s | Step 3 (**Register**). Numbered criteria; “Looks good. Register it.”; green lock: Protocol v1 registered. |
-| `pilot` | Next, Synthesizer runs a quick pilot on around forty studies. A review page shows each decision beside its evidence, letting you assess the criteria and amend the protocol as needed. | ~12 s | Step 4 (**Pilot**). Prominent **`Pilot: ~40 studies`** badge (40 abstracts · 8 study records), real review page screenshot, evidence highlight, Agree / Disagree zoom, and versioned-amendment note. |
-| `run` | Once the protocol looks good, Synthesizer runs the full review: screening papers, selecting the reported contrasts or analyses that match, and building your maps. | ~10 s | Step 5 (**Run**) on the same rail. Example funnel (1,847 found → 628 → 153 included; 299 analyses, 3 maps) transitioning to the real results page. |
+| `agent` | AI agents handle the screening right inside the coding agent you already use, like Claude, Codex, Gemini, and others, with no API keys or new subscription. | ~10 s | An app window in which six judges work through abstract batches (live counts and progress bars); its title takes each agent's name as it is spoken. Right: three short statements (agents do the screening, no API keys, no new subscription). |
+| `chat` | To start, just describe your meta-analysis in plain language. | ~4 s | Step rail. A screen recording of one session: an app window with a sidebar (sessions, workspace files) and a chat. The prompt is typed and sent; the pointer clicks Send. |
+| `plan` | The agent plans the review with you: where to search, which populations to include, and which meta-analyses to run. | ~7 s | The agent's three questions appear as they are named; the pointer clicks an answer for each. `review.yaml` appears in the workspace. |
+| `protocol` | Those choices become numbered criteria, locked into a registered protocol before any paper is screened. | ~6 s | The transcript scrolls. Three tool calls tick off, the numbered criteria appear, the user sends “Looks good. Register it.”, and a green “Protocol v1 registered” bar appears. |
+| `pilot` | Next, Synthesizer runs a quick pilot on around forty studies. A review page shows each decision beside its evidence, letting you assess the criteria and amend the protocol as needed. | ~12 s | Two pilot rows count up (40 abstracts, 8 records). The pointer clicks the review-page link and the real review page opens over the app; the evidence is ringed, then the pointer clicks Agree in an enlarged inset. `protocol/v002.json` appears in the workspace. |
+| `run` | Once the protocol looks good, Synthesizer runs the full review: screening papers, selecting the reported contrasts or analyses that match, and building your maps. | ~10 s | The user sends “Looks right. Run the full review.” Four stages run with progress bars (1,847 → 628 → 153; 299 analyses; 3 maps). The pointer clicks the results link and the real results page opens. |
 | `example` | Unlike earlier automated tools, Synthesizer applies your criteria and judges individual analyses. Out of seven in this emotion regulation study, it sends one to up-regulation, one to down-regulation, and excludes the other five. | ~13 s | Li et al. 2018's seven analyses with a compact custom-criteria badge. One routes to up-regulation, one to down-regulation, five are excluded. Bottom callout: keyword synthesis pools all seven into one map. |
 | `maps` | The result closely matches the expert map, while a keyword-based synthesis is much further off. Across Neuro-Meta-Bench, this workflow beat search-only automation on twenty-six out of twenty-seven expert meta-analyses. | ~12 s | Three brain-map columns: Synthesizer (Dice 0.73, r 0.91), Expert meta-analysis (Morawetz et al., 2022), Keyword-based (Dice 0.42, r 0.52), plus a bottom NeuroMetaBench banner (“26 of 27 meta-analyses closer to experts · mean r² 0.56 vs. 0.44”). |
-| `cta` | Try it now. Synthesizer is free and open source; just add the plugin to your coding agent and describe your first review. | ~9 s | Deep-navy finale: **“Try it now.”**, Claude Code terminal typing the two install commands and first prompt, new Synthesizer mark, URL pill, and the Neurosynth family strip in the bottom band. |
+| `cta` | Try it now. Synthesizer is free and open source; just add the plugin to your coding agent and describe your first review. | ~9 s | Deep navy: “Try it now.”, a Claude Code terminal typing the two install commands and a first prompt, the Synthesizer mark, the docs address, and the Neurosynth family strip. |
 
 ## Voice
 

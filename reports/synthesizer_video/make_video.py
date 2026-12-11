@@ -140,66 +140,56 @@ def s_title(ctx, t):
 
 
 # --------------------------------------------------------------------------- #
-# 2. Manual + Neurosynth Compose (editorial hairline column, no card cages)
+# 2. Manual + Neurosynth Compose (one figure, one screenshot, one picture of the workload)
 # --------------------------------------------------------------------------- #
 
 def s_compose(ctx, t):
     light_page(ctx, progress=_PROGRESS)
     heading(ctx, "Manual meta-analysis is rigorous, but slow.", t)
 
-    lx, lw = 120, 690
-
-    # Block 1: 1,000+ hours (pure typography, no box)
+    lx = 120
+    # The cost, as one number
     t0 = c("compose", "over a thousand hours", -0.2)
     p = rise(t, t0, 0.5)
     hours = int(round(1000 * ease(clamp((t - t0) / 1.0))))
-    text(ctx, f"{hours:,}+ hours", lx, 180 + 8 * (1 - p), 62, FONT_BOLD, CERULEAN, p)
-    text(ctx, "Typical effort to search, screen, extract, and code a manual review.",
-         lx, 260 + 8 * (1 - p), 24, FONT_SANS, MUTED, p, width=lw, spacing=1.25)
+    text(ctx, tight(f"{hours:,}+", -2400), lx - 6, 152 + 8 * (1 - p), 150, FONT_BOLD, CERULEAN, p)
+    text(ctx, "hours by hand, for one meta-analysis", lx, 346 + 8 * (1 - p), 30, FONT_SANS, MUTED, p)
 
-    # Hairline divider
-    a = rise(t, c("compose", "Neurosynth Compose", -0.25), 0.55)
-    hrule(ctx, lx, 356, lw, LINE, a)
-
-    # Block 2: Neurosynth Compose
-    family_icon(ctx, "compose", lx + 30, 424 + 8 * (1 - a), 60, a, ring=LINE)
-    text(ctx, "Neurosynth Compose", lx + 78, 396 + 8 * (1 - a), 32, FONT_BOLD, INK, a)
-    text(ctx, "Streamlined interface for manual meta-analysis", lx + 78, 438 + 8 * (1 - a), 22, FONT_SANS, MUTED, a)
-    pts = [
-        "82,000+ pre-extracted neuroimaging studies",
-        "Curate, annotate, and analyse in your browser",
-        "Free and open source",
-    ]
-    for i, lbl in enumerate(pts):
-        k = a * rise(t, c("compose", "Neurosynth Compose") + 0.30 + i * 0.25, 0.4)
-        yy = 498 + i * 44
-        check(ctx, lx + 12, yy + 14, 16, GREEN, k, 3.2)
-        text(ctx, lbl, lx + 38, yy, 24, FONT_SANS, INK, k)
-
-    # Hairline divider + takeaway
+    # The workload: every tile is a paper; they turn blue one at a time
+    g0 = c("compose", "screening hundreds", -0.35)
+    cols, rows, tw, th, gx, gy = 18, 9, 23, 33, 10.5, 13
+    gy0 = 482
+    cap = rise(t, g0, 0.45)
+    text(ctx, "Hundreds of papers to screen yourself", lx, gy0 - 44, 24, FONT_SANS, MUTED, cap)
+    screened = int(max(0.0, t - g0 - 0.7) * 1.5)
+    for i in range(cols * rows):
+        k = rise(t, g0 + (i % cols) * 0.018 + (i // cols) * 0.045, 0.3)
+        if k <= 0:
+            continue
+        x, y = lx + (i % cols) * (tw + gx), gy0 + (i // cols) * (th + gy)
+        rrect(ctx, x, y, tw, th, 3)
+        rgba(ctx, BLUE if i < screened else mix(LINE, DIM, 0.22), k)
+        ctx.fill()
     v = rise(t, c("compose", "still a big commitment", -0.35), 0.5)
-    hrule(ctx, lx, 668, lw, LINE, v)
-    text(ctx, "Still a big commitment", lx, 700 + 8 * (1 - v), 28, FONT_BOLD, ORANGE, v)
-    text(ctx, "Screening and coding hundreds of papers yourself still takes months of dedicated work.",
-         lx, 744 + 8 * (1 - v), 24, FONT_SANS, MUTED, v, width=lw, spacing=1.25)
+    text(ctx, "Still a big commitment", lx, gy0 + rows * (th + gy) + 14 + 8 * (1 - v), 34, FONT_BOLD, ORANGE, v)
 
-    # Right: real Compose site (only elevated element)
+    # Right: the real Compose site
     b = rise(t, c("compose", "Neurosynth Compose", -0.35), 0.7)
-    browser(ctx, "site_compose_home.png", 870, 184 + 12 * (1 - b), 930, "compose.neurosynth.org", b,
-            crop=(72, 0, 2736, 1630))
+    bh, _ = browser(ctx, "site_compose_home.png", 770, 176 + 12 * (1 - b), 1030, "compose.neurosynth.org", b,
+                    crop=(72, 0, 2736, 1800))
+    family_icon(ctx, "compose", 792, 176 + bh + 46, 44, b, ring=LINE)
+    text(ctx, "Neurosynth Compose", 828, 176 + bh + 28, 28, FONT_BOLD, INK, b)
+    text(ctx, "guided manual meta-analysis", 1800, 176 + bh + 32, 23, FONT_SANS, MUTED, b, "right")
 
 
 # --------------------------------------------------------------------------- #
-# 3. Original Automated Neurosynth (hairline list, no stacked card boxes)
+# 3. Original automated Neurosynth (one upside, two downsides, nothing else)
 # --------------------------------------------------------------------------- #
 
-AUTO_DOWNSIDES = [
-    ("Keyword matching pulls in irrelevant papers",
-     "No custom inclusion or exclusion criteria for tasks, methods, or populations.",
-     "keyword matching"),
-    ("Pooling every result mixes unrelated contrasts",
-     "Up-regulation, down-regulation, connectivity, and control maps are combined into one.",
-     "pooling every result"),
+AUTO_POINTS = [
+    ("A map for any term, in seconds", "a map in seconds", True),
+    ("Keyword matching pulls in irrelevant papers", "keyword matching", False),
+    ("Pooling every result mixes unrelated contrasts", "pooling every result", False),
 ]
 
 
@@ -208,27 +198,22 @@ def s_auto(ctx, t):
     heading(ctx, "Automated meta-analysis is instant, but noisy.", t)
 
     b = rise(t, c("auto", "original Neurosynth", -0.3), 0.7)
-    browser(ctx, "site_neurosynth_term.png", 120, 184 + 12 * (1 - b), 780, "neurosynth.org", b,
+    browser(ctx, "site_neurosynth_term.png", 120, 176 + 12 * (1 - b), 880, "neurosynth.org", b,
             crop=(260, 116, 1760, 1400))
 
-    x, rw = 964, 836
-    text(ctx, "Neurosynth", x, 190, 36, FONT_BOLD, INK, b)
-    text(ctx, "Original automated platform  ·  Yarkoni et al., 2011", x, 240, 22, FONT_SANS, MUTED, b)
-
-    # Upside
-    g = rise(t, c("auto", "a map in seconds", -0.2), 0.45)
-    hrule(ctx, x, 300, rw, LINE, g)
-    check(ctx, x + 14, 344 + 6 * (1 - g), 20, GREEN, g, 3.8)
-    text(ctx, "A map for any term, in seconds", x + 46, 326 + 6 * (1 - g), 28, FONT_MED, INK, g)
-
-    # Two clear downsides separated by 1 px hairlines
-    for i, (title, sub, phrase) in enumerate(AUTO_DOWNSIDES):
-        k = rise(t, c("auto", phrase, -0.15), 0.5)
-        y = 414 + i * 184
+    x, rw = 1080, 720
+    text(ctx, "Neurosynth", x, 186, 40, FONT_BOLD, INK, b)
+    text(ctx, "Yarkoni et al., 2011", x + rw, 200, 23, FONT_SANS, MUTED, b, "right")
+    for i, (label, phrase, good) in enumerate(AUTO_POINTS):
+        k = rise(t, c("auto", phrase, -0.2), 0.5)
+        y = 276 + i * 232
         hrule(ctx, x, y, rw, LINE, k)
-        cross(ctx, x + 14, y + 48 + 6 * (1 - k), 19, RED, k, 3.8)
-        text(ctx, title, x + 46, y + 30 + 6 * (1 - k), 28, FONT_BOLD, INK, k, width=rw - 46)
-        text(ctx, sub, x + 46, y + 76 + 6 * (1 - k), 23, FONT_SANS, MUTED, k, width=rw - 46, spacing=1.22)
+        if good:
+            check(ctx, x + 20, y + 72 + 6 * (1 - k), 26, GREEN, k, 4.6)
+        else:
+            cross(ctx, x + 20, y + 72 + 6 * (1 - k), 24, RED, k, 4.6)
+        text(ctx, label, x + 64, y + 44 + 6 * (1 - k), 38, FONT_MED if good else FONT_BOLD, INK, k,
+             width=rw - 64, spacing=1.14)
 
 
 # --------------------------------------------------------------------------- #
@@ -298,86 +283,251 @@ def s_intro(ctx, t):
 
 
 # --------------------------------------------------------------------------- #
-# 5. Runs inside your coding agent (editorial columns, no 3-card SaaS grid)
+# Screencast furniture: an app window, a pointer, tool rows
 # --------------------------------------------------------------------------- #
 
-AGENTS = [("Claude", "Claude"), ("Codex", "Codex"), ("Gemini", "Gemini"),
-          ("Cursor", "and others"), ("Antigravity", "and others")]
-AGENT_COLS = [
-    ("AI agents screen the literature",
-     "Agents read papers and evaluate individual contrasts directly against your protocol.",
-     "AI agents"),
-    ("No API keys",
-     "Nothing extra to configure, no keys to manage, and no separate per-token billing.",
-     "no API keys"),
-    ("No new subscription",
-     "Runs inside the coding-agent subscription you already use for research or code.",
-     "new subscription"),
+LIGHTS = (rgb("#ff5f57"), rgb("#febc2e"), rgb("#28c840"))
+SIDE_BG, BAR_BG, ROW_BG = rgb("#f3f6fa"), rgb("#e6ecf3"), rgb("#f7f9fc")
+TOP = 46                         # title bar height
+
+
+def app_window(ctx, x, y, w, h, a, title, sidebar=0):
+    """A desktop app window: title bar with window buttons, optional sidebar."""
+    if a <= 0:
+        return
+    shadow(ctx, x, y, w, h, 12, a, 1.6)
+    rrect(ctx, x, y, w, h, 12)
+    rgba(ctx, WHITE, a)
+    ctx.fill()
+    ctx.save()
+    rrect(ctx, x, y, w, h, 12)
+    ctx.clip()
+    rgba(ctx, BAR_BG, a)
+    ctx.rectangle(x, y, w, TOP)
+    ctx.fill()
+    if sidebar:
+        rgba(ctx, SIDE_BG, a)
+        ctx.rectangle(x, y + TOP, sidebar, h - TOP)
+        ctx.fill()
+    ctx.restore()
+    hrule(ctx, x, y + TOP, w, LINE, a, 1.2)
+    if sidebar:
+        vrule(ctx, x + sidebar, y + TOP, h - TOP, LINE, a, 1.2)
+    for i, col in enumerate(LIGHTS):
+        rgba(ctx, col, a)
+        ctx.arc(x + 26 + i * 22, y + TOP / 2, 6.5, 0, 2 * math.pi)
+        ctx.fill()
+    text(ctx, esc(title), x + w / 2, y + 12, 18, FONT_MED, MUTED, a, "center")
+    rrect(ctx, x, y, w, h, 12)
+    rgba(ctx, LINE, a)
+    ctx.set_line_width(1.5)
+    ctx.stroke()
+
+
+def pointer(ctx, x, y, a=1.0, s=1.75):
+    """The mouse pointer, tip at (x, y)."""
+    if a <= 0:
+        return
+    pts = ((0, 0), (0, 17), (4.4, 13.2), (7.4, 20), (10, 18.8), (7, 12.2), (12.6, 12.2))
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    ctx.move_to(*pts[0])
+    for pt in pts[1:]:
+        ctx.line_to(*pt)
+    ctx.close_path()
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    rgba(ctx, WHITE, a)
+    ctx.set_line_width(2.6)
+    ctx.stroke_preserve()
+    rgba(ctx, (0.06, 0.08, 0.11), a)
+    ctx.fill()
+    ctx.restore()
+
+
+def pointer_at(t, path):
+    """Where the pointer is at t. path: (arrival time, x, y, seconds of travel), in time order."""
+    x, y = path[0][1], path[0][2]
+    for ta, xa, ya, travel in path[1:]:
+        k = ease((t - (ta - travel)) / travel)
+        x, y = lerp(x, xa, k), lerp(y, ya, k)
+    return x, y
+
+
+def click(ctx, t, t0, x, y):
+    k = (t - t0) / 0.45
+    if 0 <= k <= 1:
+        rgba(ctx, BLUE, 0.6 * (1 - k))
+        ctx.set_line_width(3)
+        ctx.new_path()
+        ctx.arc(x, y, 7 + 24 * k, 0, 2 * math.pi)
+        ctx.stroke()
+
+
+def spinner(ctx, cx, cy, r, t, color, a=1.0):
+    if a <= 0:
+        return
+    ctx.save()
+    rgba(ctx, color, a)
+    ctx.set_line_width(max(2.4, r * 0.3))
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.new_path()
+    ctx.arc(cx, cy, r, t * 6.5, t * 6.5 + 4.2)
+    ctx.stroke()
+    ctx.restore()
+
+
+def tool_row(ctx, x, y, w, name, result, a, t, t_done, h=50, bar=None, mono=True):
+    """One tool call: a spinner until t_done, then a green tick. `bar` is an optional 0..1 progress."""
+    if a <= 0:
+        return
+    rrect(ctx, x, y, w, h, 8)
+    rgba(ctx, ROW_BG, a)
+    ctx.fill_preserve()
+    rgba(ctx, LINE, a)
+    ctx.set_line_width(1.2)
+    ctx.stroke()
+    d = rise(t, t_done, 0.25)
+    spinner(ctx, x + 28, y + h / 2, 8, t, BLUE, a * (1 - d))
+    check(ctx, x + 28, y + h / 2, 15, GREEN, a * d, 3.2)
+    text(ctx, name, x + 56, y + h / 2 - 13, 20, FONT_MONO if mono else FONT_MED, INK, a)
+    if bar is not None:
+        bx, bw = x + 330, 360
+        rrect(ctx, bx, y + h / 2 - 4, bw, 8, 4)
+        rgba(ctx, LINE, a)
+        ctx.fill()
+        if bar > 0:
+            rrect(ctx, bx, y + h / 2 - 4, max(8, bw * clamp(bar)), 8, 4)
+            rgba(ctx, mix(BLUE, GREEN, d), a)
+            ctx.fill()
+    text(ctx, result, x + w - 22, y + h / 2 - 13, 20, FONT_SANS, MUTED, a, "right")
+
+
+# --------------------------------------------------------------------------- #
+# 5. Runs inside your coding agent: judges at work in a real-looking session
+# --------------------------------------------------------------------------- #
+
+AGENT_NAMES = [("Claude", "Claude Code", "Claude", 0.0), ("Codex", "Codex", "Codex", 0.0),
+               ("Gemini", "Gemini CLI", "Gemini", 0.0), ("Cursor", "Cursor", "and others", 0.0),
+               ("Antigravity", "Antigravity", "and others", 0.3)]
+AGENT_POINTS = [
+    ("Agents do the screening", "Isolated judges, one batch each.", None, 0.4, BLUE),
+    ("No API keys", "Nothing to set up.", "no API keys", -0.15, ORANGE),
+    ("No new subscription", "Runs on the plan you already have.", "new subscription", -0.15, ORANGE),
 ]
+N_ABSTRACTS, BATCH = 1847, 40
 
 
 def s_agent(ctx, t):
     light_page(ctx, progress=_PROGRESS)
     heading(ctx, "It runs inside the coding agent you already use.", t)
 
-    # Plain typographic agent list (zero capsule chips)
+    # The agents, named as they are spoken; the window takes the name of the latest one
+    times = [c("agent", ph) + sh for _, _, ph, sh in AGENT_NAMES]
+    cur = max((i for i, tt in enumerate(times) if t >= tt), default=-1)
     lab = rise(t, c("agent", "coding agent", -0.2), 0.45)
-    text(ctx, "Compatible with", 120, 178, 23, FONT_SANS, MUTED, lab)
-    x = 320
-    for i, (name, phrase) in enumerate(AGENTS):
-        k = rise(t, c("agent", phrase) + (0.20 if name == "Antigravity" else 0), 0.4)
-        if i > 0:
-            text(ctx, "·", x, 176, 26, FONT_MED, DIM, k)
-            x += 30
-        w, _ = text(ctx, name, x, 176, 26, FONT_BOLD, CERULEAN, k)
-        x += w + 22
+    text(ctx, "Works in", 120, 166, 23, FONT_SANS, MUTED, lab)
+    x = 236
+    for i, (name, _, _, _) in enumerate(AGENT_NAMES):
+        k = rise(t, times[i], 0.4)
+        on = i == cur
+        w, _ = text(ctx, name, x, 162, 27, FONT_BOLD, CERULEAN if on else INK, k * (1.0 if on else 0.7))
+        if on:
+            hrule(ctx, x, 200, w, CERULEAN, k, 3)
+        x += w + 40
 
-    # Crisp horizontal rule + 3 open editorial columns separated by 1 px vertical hairlines
-    hrule(ctx, 120, 264, 1680, LINE, rise(t, 0.3, 0.5))
-    cw, gap = 520, 60
-    for i, (title, body, phrase) in enumerate(AGENT_COLS):
-        k = rise(t, c("agent", phrase, -0.15), 0.5)
-        cx = 120 + i * (cw + gap)
-        if i > 0:
-            vrule(ctx, cx - gap / 2, 316, 360, LINE, k)
-        hrule(ctx, cx, 326, 42 * k, BLUE if i == 0 else ORANGE, k, 3)
-        text(ctx, title, cx, 358 + 10 * (1 - k), 34, FONT_BOLD, INK, k, width=cw - 20, spacing=1.15)
-        text(ctx, body, cx, 464 + 10 * (1 - k), 25, FONT_SANS, MUTED, k, width=cw - 20, spacing=1.32)
+    wx, wy, ww, wh = 120, 232, 1100, 728
+    a = rise(t, 0.2, 0.5)
+    app_window(ctx, wx, wy, ww, wh, a, AGENT_NAMES[cur][1] if cur >= 0 else "Your coding agent")
+    x0, w0 = wx + 44, ww - 88
+    text(ctx, "Abstract screening", x0, wy + TOP + 26, 28, FONT_BOLD, INK, a)
+    text(ctx, f"protocol v1  ·  {math.ceil(N_ABSTRACTS / BATCH)} batches", x0 + w0, wy + TOP + 33, 19, FONT_MONO,
+         DIM, a, "right")
+
+    ta = c("agent", None, 0.2)
+    rows, total = [], 0
+    for i in range(6):
+        period = 2.3 + 0.41 * ((i * 5) % 6)
+        prog = max(0.0, t - ta) / period + 0.17 * ((i * 3) % 5)
+        batch, frac = int(prog), prog - int(prog)
+        n = int(frac * BATCH)
+        total += batch * BATCH + n
+        rows.append((batch, frac, n))
+    text(ctx, f"<b>{total:,}</b> of {N_ABSTRACTS:,} abstracts judged", x0, wy + TOP + 80, 22, FONT_SANS, MUTED, a)
+    rrect(ctx, x0, wy + TOP + 124, w0, 8, 4)
+    rgba(ctx, LINE, a)
+    ctx.fill()
+    rrect(ctx, x0, wy + TOP + 124, max(8, w0 * total / N_ABSTRACTS), 8, 4)
+    rgba(ctx, BLUE, a)
+    ctx.fill()
+
+    y0, pitch = wy + TOP + 160, 86
+    for i, (batch, frac, n) in enumerate(rows):
+        y, cy = y0 + i * pitch, y0 + i * pitch + pitch / 2
+        hrule(ctx, x0, y, w0, LINE, a, 1.0)
+        if batch > 0 and frac < 0.16:
+            check(ctx, x0 + 14, cy, 17, GREEN, a, 3.6)
+        else:
+            spinner(ctx, x0 + 14, cy, 9, t + i * 0.3, BLUE, a)
+        text(ctx, f"Judge {i + 1}", x0 + 46, cy - 16, 24, FONT_BOLD, INK, a)
+        text(ctx, f"batch {i + 1 + batch * 6:02d}", x0 + 176, cy - 12, 19, FONT_MONO, DIM, a)
+        bx, bw = x0 + 330, 340
+        rrect(ctx, bx, cy - 5, bw, 10, 5)
+        rgba(ctx, LINE, a)
+        ctx.fill()
+        if frac > 0.01:
+            rrect(ctx, bx, cy - 5, max(10, bw * frac), 10, 5)
+            rgba(ctx, BLUE, a)
+            ctx.fill()
+        inc = int(round(n * (0.30 + 0.02 * ((i * 7) % 5))))
+        text(ctx, f"include {inc}  ·  exclude {n - inc}", x0 + w0, cy - 13, 20, FONT_SANS, MUTED, a, "right")
+
+    # Right: three short statements
+    x = 1300
+    for i, (title, sub, phrase, shift, col) in enumerate(AGENT_POINTS):
+        k = rise(t, c("agent", phrase, shift), 0.5)
+        y = 262 + i * 236
+        hrule(ctx, x, y, 46 * k, col, k, 3)
+        text(ctx, title, x, y + 26 + 8 * (1 - k), 38, FONT_BOLD, INK, k)
+        text(ctx, sub, x, y + 86 + 8 * (1 - k), 24, FONT_SANS, MUTED, k, width=500, spacing=1.25)
 
 
 # --------------------------------------------------------------------------- #
-# 6. Continuous 5-step Walkthrough (Describe -> Plan -> Register -> Pilot -> Run)
+# 6. Continuous 5-step walkthrough, as a screen recording of one session
 # --------------------------------------------------------------------------- #
 
 RAIL = ["Describe", "Plan", "Register", "Pilot", "Run"]
-WALK = [
-    ("Describe your review", "Start in plain language inside your coding agent."),
-    ("Plan it together", "Choose where to search, which populations to include, and which meta-analyses to run."),
-    ("Register the protocol", "Numbered criteria locked in before any paper is screened."),
-    ("Pilot and refine", "Test the criteria on a small random sample, inspect each call beside its evidence, and amend as needed."),
-    ("Run the full review", "Screen the literature, select matching contrasts or analyses, and build your consensus maps."),
-]
-PX, PY, PW, PH = 790, 246, 1010, 700
+WX, WY, WW, WH = 120, 196, 1680, 820          # the app window
+SB = 300                                       # its sidebar
+MX, MW = WX + SB, WW - SB                      # main pane
+CX, CW = MX + 70, MW - 140                     # chat column
+CY0, CY1 = WY + TOP + 62, WY + WH - 108        # chat region, top and bottom
+IN_Y = WY + WH - 90                            # input box
+SEND = (CX + CW - 30, IN_Y + 31)
+BX, BY, BW = 460, 176, 1340                    # the browser that opens over the app
+BUBBLE_H = 56
+Y_Q, Y_B, Y_C, Y_D = 138, 540, 1086, 1280    # transcript y of the questions, register, pilot, run
+SCROLL = [0, 0, Y_B, Y_B + 186, Y_C + 54]       # how far it has scrolled in each step
+
 PROMPT = "I want to run a meta-analysis on emotion regulation"
+REGISTER, RUN = "Looks good. Register it.", "Looks right. Run the full review."
 QUESTIONS = [
-    ("Where should the studies come from?", "NeuroStore", "where to search"),
-    ("Which populations should be included?", "Healthy and clinical", "which populations"),
-    ("Which meta-analyses should it produce?", "Down-regulation · Up-regulation · Maintain", "which meta-analyses"),
+    ("Where should the studies come from?", ["NeuroStore", "PubMed"], [0], "where to search"),
+    ("Which populations should be included?", ["Healthy only", "Clinical only", "Healthy and clinical"], [2],
+     "which populations"),
+    ("Which meta-analyses should it produce?", ["Down-regulation", "Up-regulation", "Maintain"], [0, 1, 2],
+     "which meta-analyses"),
 ]
 CRITERIA = [
-    ("Meta-analyses", "", "down_regulation · up_regulation · maintain"),
-    ("Inclusion", "I1–I4", "Human task fMRI · instructed regulation or maintain · whole-brain peaks"),
-    ("Exclusion", "E1–E4", "ROI-only results · reviews · empathy tasks · non-fMRI modalities"),
+    ("Meta-analyses", "", "down_regulation  ·  up_regulation  ·  maintain"),
+    ("Inclusion", "I1–I4", "Human task fMRI, instructed regulation or maintain, whole-brain coordinates"),
+    ("Exclusion", "E1–E4", "ROI-only results, reviews, empathy tasks, non-fMRI modalities"),
 ]
-FUNNEL = [
-    ("studies found in NeuroStore", 1847),
-    ("passed abstract screening", 628),
-    ("studies included", 153),
-]
+PILOT_MSG, RUN_MSG = "Pilot finished. Check the judges' decisions on the", "Done: 153 studies, 3 maps. Open the"
 
 
-def rail(ctx, t, active, t_on):
-    x0, x1, y = 260, 1520, 120
+def rail(ctx, t, active, t_on, y=100):
+    x0, x1 = 260, 1520
     xs = [lerp(x0, x1, i / (len(RAIL) - 1)) for i in range(len(RAIL))]
     rgba(ctx, LINE)
     ctx.set_line_width(3)
@@ -403,55 +553,84 @@ def rail(ctx, t, active, t_on):
             check(ctx, xs[i], y + 1, 18, WHITE, 1, 3.8)
         else:
             text(ctx, str(i + 1), xs[i], y - 15, 22, FONT_BOLD, WHITE if cur else DIM, 1, "center")
-        text(ctx, name, xs[i], y + 34, 21, FONT_BOLD if cur else FONT_MED, INK if done or cur else DIM,
+        text(ctx, name, xs[i], y + 32, 21, FONT_BOLD if cur else FONT_MED, INK if done or cur else DIM,
              1, "center")
 
 
-def walk_text(ctx, i, a):
-    title, body = WALK[i]
-    _, th = text(ctx, tight(title, -800), 120, 290 + 10 * (1 - a), 46, FONT_SERIF, INK, a, width=610, spacing=1.08)
-    _, bh = text(ctx, body, 120, 290 + th + 24, 26, FONT_SANS, MUTED, a, width=590, spacing=1.28)
-    return 290 + th + 24 + bh
-
-
-def chat_window(ctx, a):
-    card(ctx, PX, PY, PW, PH, a, r=12, lift=True)
-    rgba(ctx, rgb("#eef3f8"), a)
-    rrect(ctx, PX + 1, PY + 1, PW - 2, 46, 11)
-    ctx.fill()
-    ctx.rectangle(PX + 1, PY + 24, PW - 2, 24)
-    ctx.fill()
-    for i in range(3):
-        rgba(ctx, DIM, 0.42 * a)
-        ctx.arc(PX + 24 + i * 19, PY + 23, 5.5, 0, 2 * math.pi)
-        ctx.fill()
-    text(ctx, "Your coding agent", PX + PW / 2, PY + 12, 18, FONT_MED, MUTED, a, "center")
-    text(ctx, "./emotion_regulation", PX + PW - 24, PY + 13, 17, FONT_MONO, DIM, a, "right")
-
-
-def chat_input(ctx, s, a, live=True):
-    x, y, w, h = PX + 28, PY + PH - 86, PW - 56, 60
-    rrect(ctx, x, y, w, h, 10)
+def chat_input(ctx, s, a, live, hint):
+    x, y, w, h = CX, IN_Y, CW, 62
+    rrect(ctx, x, y, w, h, 12)
     rgba(ctx, WHITE, a)
     ctx.fill_preserve()
     rgba(ctx, BLUE if live else LINE, a)
-    ctx.set_line_width(1.8)
+    ctx.set_line_width(2.0 if live else 1.5)
     ctx.stroke()
-    text(ctx, esc(s) if s else "Describe a review…", x + 20, y + 16, 23, FONT_SANS, INK if s else DIM, a)
+    text(ctx, esc(s) if s else hint, x + 22, y + 16, 23, FONT_SANS, INK if s else DIM, a)
+    rrect(ctx, x + w - 52, y + 9, 44, 44, 9)
     rgba(ctx, BLUE, a)
-    rrect(ctx, x + w - 50, y + 8, 42, 42, 8)
     ctx.fill()
-    arrow(ctx, x + w - 29, y + 40, x + w - 29, y + 20, WHITE, a, 2.8, 9)
+    arrow(ctx, SEND[0], y + 42, SEND[0], y + 21, WHITE, a, 2.8, 9)
 
 
-def bubble(ctx, s, y, a, size=23):
-    w, h = text_size(ctx, esc(s), size, FONT_SANS, PW - 220)
-    x = PX + PW - 38 - w - 40
-    rrect(ctx, x, y, w + 40, h + 24, 12)
+def bubble(ctx, s, y, a):
+    """The user's message, right-aligned in the chat column."""
+    if a <= 0:
+        return
+    w, _ = text_size(ctx, esc(s), 23, FONT_SANS)
+    x = CX + CW - w - 44
+    rrect(ctx, x, y, w + 44, BUBBLE_H, 14)
     rgba(ctx, TINT, a)
     ctx.fill()
-    text(ctx, esc(s), x + 20, y + 12, size, FONT_SANS, INK, a, width=PW - 220)
-    return h + 24
+    text(ctx, esc(s), x + 22, y + 13, 23, FONT_SANS, INK, a)
+
+
+def link(ctx, s, x, y, a):
+    w, _ = text(ctx, s, x, y, 23, FONT_MED, CERULEAN, a)
+    hrule(ctx, x, y + 31, w, CERULEAN, 0.8 * a, 1.6)
+    return w
+
+
+def option_boxes(ctx):
+    """Screen rectangles of the answer buttons on the planning page: [question][option] -> (x, y, w, h)."""
+    out, y = [], CY0 + 24 + Y_Q
+    for _, opts, _, _ in QUESTIONS:
+        ox, row = CX + 38, []
+        for opt in opts:
+            bw = text_size(ctx, opt, 21, FONT_MED)[0] + 68
+            row.append((ox, y + 44, bw, 46))
+            ox += bw + 14
+        out.append(row)
+        y += 122
+    return out
+
+
+def sidebar(ctx, t, a, files):
+    x, y = WX + 24, WY + TOP + 26
+    text(ctx, "<span letter_spacing='1500'>SESSIONS</span>", x, y, 14, FONT_BOLD, DIM, a)
+    y += 32
+    rrect(ctx, WX + 12, y - 5, SB - 24, 42, 8)
+    rgba(ctx, TINT, a)
+    ctx.fill()
+    text(ctx, "Emotion regulation", x + 8, y + 2, 20, FONT_MED, INK, a)
+    text(ctx, "Motor imagery", x + 8, y + 50, 20, FONT_SANS, MUTED, a)
+    y += 116
+    text(ctx, "<span letter_spacing='1500'>WORKSPACE</span>", x, y, 14, FONT_BOLD, DIM, a)
+    y += 32
+    text(ctx, "emotion_regulation/", x + 8, y, 18, FONT_MONO, INK, a)
+    y += 38
+    for label, t_on, col, _ in files:
+        k = rise(t, t_on, 0.3)
+        if k <= 0:
+            continue
+        flash = fall(t, t_on + 0.6, 1.0)
+        rrect(ctx, WX + 12, y - 6, SB - 24, 36, 6)
+        rgba(ctx, col, 0.16 * flash * a)
+        ctx.fill()
+        text(ctx, label, x + 30, y, 17, FONT_MONO, col if col == ORANGE else mix(MUTED, col, flash), a * k)
+        y += 38
+    hrule(ctx, WX + 16, WY + WH - 64, SB - 32, LINE, a, 1.2)
+    text(ctx, "Skill", x, WY + WH - 44, 18, FONT_SANS, MUTED, a)
+    text(ctx, "cbma-review", WX + SB - 24, WY + WH - 43, 17, FONT_MONO, INK, a, "right")
 
 
 def s_walk(ctx, t):
@@ -462,123 +641,206 @@ def s_walk(ctx, t):
     rail(ctx, t, active, starts[active])
     nxt = starts[active + 1] if active + 1 < len(starts) else 1e9
     a = min(rise(t, starts[active] + 0.04, 0.35), fall(t, nxt - 0.25, 0.25))
-    yb = walk_text(ctx, active, a)
+    top0 = CY0 + 24
+    win = rise(t, 0.12, 0.5)
 
-    if active < 3:
-        chat_window(ctx, 1.0 if active else rise(t, 0.15, 0.45))
-    top = PY + 72
-    send = c("plan", None, -0.45)
+    # One transcript; it scrolls up as the session goes on
+    scroll = 0.0
+    for when, target in zip(starts[:4] + [starts[4] + 1.95], SCROLL):
+        scroll = lerp(scroll, target, ease((t - when + 0.1) / 0.6))
 
-    if active == 0:
-        s = typed(PROMPT, t, c("chat", "describe"), 30)
-        done = t >= send
-        chat_input(ctx, "" if done else s + (caret(t) if t > c("chat", "describe") else ""),
-                   rise(t, 0.15, 0.45), not done)
-        if done:
-            bubble(ctx, PROMPT, top + 10 * (1 - rise(t, send, 0.25)), rise(t, send, 0.25))
+    def sy(y):
+        return top0 + y - scroll
 
-    elif active == 1:
-        bh = bubble(ctx, PROMPT, top, 1.0)
-        chat_input(ctx, "", 1.0, False)
-        y = top + bh + 22
-        k0 = rise(t, starts[1] + 0.12, 0.4)
-        text(ctx, "I'll set up <span font_family='Roboto Mono'>./emotion_regulation</span>. A few questions first:",
-             PX + 38, y, 22, FONT_SANS, INK, a * k0)
-        y += 52
-        for i, (q, ans, phrase) in enumerate(QUESTIONS):
-            k = a * rise(t, c("plan", phrase, -0.15), 0.4)
-            text(ctx, f"{i + 1}.", PX + 40, y + 2, 23, FONT_BOLD, BLUE, k)
-            text(ctx, q, PX + 76, y + 2, 24, FONT_MED, INK, k)
-            ka = a * rise(t, c("plan", phrase, 0.35), 0.35)
-            text(ctx, f"→  {ans}", PX + 76, y + 40, 22, FONT_BOLD, CERULEAN, ka)
-            y += 102
+    # When things happen
+    t_type, send = c("chat", "describe"), c("plan", None, -0.45)
+    q_on = [c("plan", ph, -0.3) for _, _, _, ph in QUESTIONS]
+    picks = {(0, 0): c("plan", "where to search", 0.5), (1, 2): c("plan", "which populations", 0.75),
+             (2, 0): c("plan", "which meta-analyses", 0.55), (2, 1): c("plan", "which meta-analyses", 0.95),
+             (2, 2): c("plan", "which meta-analyses", 1.35)}
+    reg_type, reg_send = c("protocol", "locked into", -1.15), c("protocol", "locked into", -0.3)
+    t_reg = c("protocol", "registered protocol")
+    t_link = c("pilot", "A review page", -0.4)
+    t_ev, t_assess = c("pilot", "beside its evidence", -0.2), c("pilot", "assess", -0.1)
+    t_agree, t_amend = t_assess + 1.0, c("pilot", "amend the protocol", -0.2)
+    run_type, run_send = starts[4] + 1.0, starts[4] + 2.05
+    t_res = c("run", "building your maps", -0.5)
 
-    elif active == 2:
-        chat_input(ctx, "", 1.0, False)
-        k0 = a * rise(t, starts[2] + 0.12, 0.4)
-        x, y, w = PX + 38, top, PW - 76
-        card(ctx, x, y, w, 274, k0, r=8, fill=rgb("#f6f9fc"), border=LINE, lift=False)
-        for i, (name, code, body) in enumerate(CRITERIA):
-            ry = y + 22 + i * 86
-            if i > 0:
-                hrule(ctx, x + 24, ry - 14, w - 48, LINE, k0, 1.0)
-            text(ctx, name, x + 26, ry, 22, FONT_BOLD, INK, k0)
-            if code:
-                text(ctx, code, x + 26, ry + 30, 18, FONT_MONO, MUTED, k0)
-            text(ctx, body, x + 206, ry, 22, FONT_MONO if not code else FONT_SANS,
-                 MUTED if code else CERULEAN, k0, width=w - 232, spacing=1.18)
-        ok = c("protocol", "locked into", -0.3)
-        bubble(ctx, "Looks good. Register it.", y + 296 + 10 * (1 - rise(t, ok, 0.3)), a * rise(t, ok, 0.3))
-        r = a * rise(t, c("protocol", "registered protocol"), 0.4)
-        by = y + 372
-        card(ctx, x, by, w, 84, r, r=8, fill=rgb("#edf7f1"), border=GREEN, lift=False)
-        lock(ctx, x + 46, by + 40, 40, GREEN, r)
-        text(ctx, "Protocol v1 registered", x + 88, by + 13, 27, FONT_BOLD, GREEN, r)
-        text(ctx, "Locked before any paper is screened.", x + 88, by + 48, 20, FONT_SANS, MUTED, r)
+    # Where the pointer goes: every stop is a click
+    boxes = option_boxes(ctx)
+    bh = BW * 1425 / 2400
+    zw = 760
+    zh, zx, zy = 86 * zw / 664, BX + BW - zw - 44, BY + 40 + bh - 86 * zw / 664 - 46
+    link3 = (CX + text_size(ctx, PILOT_MSG, 23, FONT_SANS)[0] + 70, top0 + Y_C + 138 - SCROLL[3] + 18)
+    link4 = (CX + text_size(ctx, RUN_MSG, 23, FONT_SANS)[0] + 70, top0 + Y_D + 360 - SCROLL[4] + 18)
+    rest = (SEND[0] - 190, SEND[1] - 110)
+    stops = [(send - 0.06, SEND, 0.7, True)]             # (arrives, where, seconds of travel, clicks)
+    for (qi, oi), tp in sorted(picks.items(), key=lambda kv: kv[1]):
+        x, y, w, h = boxes[qi][oi]
+        stops.append((tp, (x + w * 0.5, y + h * 0.6), 0.5 if oi == QUESTIONS[qi][2][0] else 0.3, True))
+    stops += [(reg_send - 0.06, SEND, 0.7, True), (reg_send + 0.9, rest, 0.6, False),
+              (t_link, link3, 0.6, True), (t_agree, (zx + zw * 0.36, zy + zh * 0.55), 0.8, True),
+              (run_send - 0.06, SEND, 0.7, True), (run_send + 0.9, rest, 0.6, False),
+              (t_res, link4, 0.6, True), (t_res + 1.3, (BX + BW - 150, BY + 560), 0.9, False)]
 
-    elif active == 3:
-        # Left: clean editorial stat + amendment line (zero card box, zero orange pill)
-        tag = a * rise(t, c("pilot", "forty studies", -0.25), 0.45)
-        hrule(ctx, 120, yb + 36, 560, LINE, tag)
-        text(ctx, "Pilot: ~40 studies", 120, yb + 62, 34, FONT_BOLD, CERULEAN, tag)
-        text(ctx, "40 abstracts · 8 full study records sampled", 120, yb + 110, 22, FONT_SANS, MUTED, tag)
+    files = [("review.yaml", picks[(2, 2)] + 0.35, BLUE, ""), ("ledger.sqlite", starts[2] + 0.9, BLUE, ""),
+             ("protocol/v001.json", t_reg, GREEN, ""), ("pilot/", starts[3] + 0.8, BLUE, ""),
+             ("protocol/v002.json", t_amend, ORANGE, ""), ("results/", t_res - 0.6, BLUE, "")]
+    status = ["New review", "Draft protocol", "Protocol v1 registered" if t >= t_reg else "Draft protocol",
+              "Pilot  ·  40 abstracts, 8 records", "Full run  ·  1,847 studies"][active]
 
-        amd = a * rise(t, c("pilot", "amend the protocol", -0.2), 0.45)
-        hrule(ctx, 120, yb + 168, 560, LINE, amd)
-        text(ctx, "Rule edits are logged as versioned amendments (v1 → v2).",
-             120, yb + 190, 22, FONT_MED, ORANGE, amd, width=590, spacing=1.24)
+    # The app
+    app_window(ctx, WX, WY, WW, WH, win, "Claude Code  —  emotion_regulation", SB)
+    sidebar(ctx, t, win, files)
+    hw, _ = text(ctx, "Emotion regulation", MX + 44, WY + TOP + 16, 24, FONT_BOLD, INK, win)
+    text(ctx, "./emotion_regulation", MX + 44 + hw + 18, WY + TOP + 21, 18, FONT_MONO, MUTED, win)
+    text(ctx, status, MX + MW - 40, WY + TOP + 20, 19, FONT_SANS, MUTED, win, "right")
+    hrule(ctx, MX, WY + TOP + 62, MW, LINE, win, 1.2)
 
-        # Right: real Review Page screenshot + evidence highlight + Agree/Disagree zoom
-        b = a * rise(t, starts[3] + 0.1, 0.5)
-        _, to = browser(ctx, "docs_review-page-decision.png", PX, PY, PW, "localhost  ·  review page", b)
-        ev = a * rise(t, c("pilot", "beside its evidence", -0.2), 0.45) * fall(t, c("pilot", "assess", -0.15), 0.35)
-        x0, y0 = to(832, 622)
-        x1, y1 = to(2118, 1250)
-        rrect(ctx, x0, y0, x1 - x0, y1 - y0, 8)
-        rgba(ctx, ORANGE, ev)
-        ctx.set_line_width(4.5)
-        ctx.stroke()
-        z = a * rise(t, c("pilot", "assess", -0.1), 0.45)
-        zw, zx, zy = 680, PX + PW - 710, PY + PH - 134 + 12 * (1 - z)
-        shadow(ctx, zx - 12, zy - 12, zw + 24, 108, 12, z, 1.5)
-        rrect(ctx, zx - 12, zy - 12, zw + 24, 108, 12)
-        rgba(ctx, WHITE, z)
+    s_in, live = "", False
+    if active == 0 and t < send:
+        s_in, live = typed(PROMPT, t, t_type, 30) + (caret(t) if t > t_type else ""), t > t_type
+    elif active == 2 and reg_type <= t < reg_send:
+        s_in, live = typed(REGISTER, t, reg_type, 34) + caret(t), True
+    elif active == 4 and run_type <= t < run_send:
+        s_in, live = typed(RUN, t, run_type, 40) + caret(t), True
+    chat_input(ctx, s_in, win, live, "Describe a review…" if active == 0 else "Reply…")
+
+    ctx.save()
+    ctx.rectangle(MX + 2, CY0 + 2, MW - 4, CY1 - CY0)
+    ctx.clip()
+    hint = win * fall(t, send - 0.1, 0.25)
+    synth_icon(ctx, MX + MW / 2, CY0 + 200, 92, 0.95 * hint)
+    text(ctx, tight("What would you like to review?", -600), MX + MW / 2, CY0 + 276, 36, FONT_SERIF, MUTED,
+         hint, "center")
+
+    # Describe, plan
+    k = rise(t, send, 0.25)
+    bubble(ctx, PROMPT, sy(0) + 10 * (1 - k), k)
+    text(ctx, "I'll set up the review in <span font_family='Roboto Mono'>./emotion_regulation</span>. "
+              "A few questions first:", CX, sy(Y_Q - 58), 23, FONT_SANS, INK, rise(t, starts[1] + 0.3, 0.4))
+    for qi, (q, opts, _, _) in enumerate(QUESTIONS):
+        k, y = rise(t, q_on[qi], 0.4), sy(Y_Q + qi * 122)
+        text(ctx, f"{qi + 1}.", CX, y, 24, FONT_BOLD, BLUE, k)
+        text(ctx, q, CX + 38, y, 24, FONT_MED, INK, k)
+        for oi, opt in enumerate(opts):
+            x, _, w, h = boxes[qi][oi]
+            by = y + 44
+            sel = rise(t, picks[(qi, oi)], 0.18) if (qi, oi) in picks else 0.0
+            if k <= 0:
+                continue
+            rrect(ctx, x, by, w, h, 8)
+            rgba(ctx, mix(WHITE, BLUE, sel), k)
+            ctx.fill_preserve()
+            rgba(ctx, mix(LINE, BLUE, sel), k)
+            ctx.set_line_width(1.5)
+            ctx.stroke()
+            rgba(ctx, DIM, k * (1 - sel))
+            ctx.set_line_width(1.8)
+            ctx.arc(x + 24, by + h / 2, 8.5, 0, 2 * math.pi)
+            ctx.stroke()
+            check(ctx, x + 24, by + h / 2, 14, WHITE, k * sel, 3.0)
+            text(ctx, opt, x + 46, by + 9, 21, FONT_MED, mix(INK, WHITE, sel), k)
+
+    # Register
+    s2 = starts[2]
+    for i, (name, result) in enumerate((("review.yaml", "Drafted criteria and 3 meta-analyses"),
+                                        ("neurostore.py search", "1,847 coordinate studies found"),
+                                        ("ledger.py check", "Criteria and query verified"))):
+        tool_row(ctx, CX, sy(Y_B + i * 58), CW, name, result if t >= s2 + 0.75 + i * 0.35 else "",
+                 rise(t, s2 + 0.35 + i * 0.3, 0.3), t, s2 + 0.75 + i * 0.35)
+    k, y = rise(t, c("protocol", "numbered criteria", -0.3), 0.45), sy(Y_B + 186)
+    if k > 0:
+        rrect(ctx, CX, y, CW, 170, 8)
+        rgba(ctx, ROW_BG, k)
         ctx.fill_preserve()
-        rgba(ctx, ORANGE, z)
-        ctx.set_line_width(3.5)
+        rgba(ctx, LINE, k)
+        ctx.set_line_width(1.2)
         ctx.stroke()
-        paste(ctx, "docs_review-page-decision.png", zx, zy, zw, z, crop=(1508, 1336, 664, 86))
+        rgba(ctx, BLUE, k)
+        ctx.rectangle(CX, y + 1, 5, 168)
+        ctx.fill()
+    for i, (name, code, body) in enumerate(CRITERIA):
+        ry = y + 22 + i * 46
+        text(ctx, name, CX + 32, ry, 21, FONT_BOLD, INK, k)
+        if code:
+            text(ctx, code, CX + 210, ry + 2, 18, FONT_MONO, CERULEAN, k)
+        text(ctx, body, CX + (300 if code else 210), ry + (0 if code else 2), 21 if code else 19,
+             FONT_SANS if code else FONT_MONO, MUTED if code else CERULEAN, k)
+    k = rise(t, reg_send, 0.25)
+    bubble(ctx, REGISTER, sy(Y_B + 374) + 10 * (1 - k), k)
+    r, by = rise(t, t_reg, 0.4), sy(Y_B + 446)
+    card(ctx, CX, by, CW, 76, r, r=8, fill=rgb("#edf7f1"), border=GREEN, lift=False)
+    lock(ctx, CX + 44, by + 36, 38, GREEN, r)
+    text(ctx, "Protocol v1 registered", CX + 84, by + 21, 26, FONT_BOLD, GREEN, r)
+    text(ctx, "Locked before any paper is screened", CX + CW - 28, by + 25, 20, FONT_SANS, MUTED, r, "right")
 
-    else:
-        # Step 5: Run — streamlined funnel -> real results overlay (no decorative blue pill)
-        sub_k = a * rise(t, c("run", "full review", 0.2), 0.45)
-        hrule(ctx, 120, yb + 34, 540, LINE, sub_k)
-        text(ctx, "Completed in a fraction of the time of a manual review.",
-             120, yb + 58, 23, FONT_MED, CERULEAN, sub_k, width=540, spacing=1.24)
+    # Pilot
+    s3 = starts[3]
+    n40, n8 = clamp((t - s3 - 0.7) / 1.9), clamp((t - s3 - 1.4) / 1.9)
+    tool_row(ctx, CX, sy(Y_C), CW, "Pilot  ·  abstracts", f"{int(round(40 * n40))} of 40 judged",
+             rise(t, s3 + 0.5, 0.3), t, s3 + 2.6, bar=n40, mono=False)
+    tool_row(ctx, CX, sy(Y_C + 60), CW, "Pilot  ·  full records", f"{int(round(8 * n8))} of 8 judged",
+             rise(t, s3 + 1.2, 0.3), t, s3 + 3.3, bar=n8, mono=False)
+    k = rise(t, t_link - 0.9, 0.35)
+    w, _ = text(ctx, PILOT_MSG, CX, sy(Y_C + 138), 23, FONT_SANS, INK, k)
+    link(ctx, "review page", CX + w + 8, sy(Y_C + 138), k)
 
-        swap = c("run", "building your maps", -0.25)
-        f = a * fall(t, swap, 0.35)
-        text(ctx, "Emotion regulation example", PX, PY + 14, 23, FONT_MED, MUTED,
-             f * rise(t, starts[4] + 0.15, 0.4))
-        t0s = [c("run", "screening papers", -0.1), c("run", "screening papers", 0.55),
-               c("run", "reported contrasts")]
-        for i, (label, val) in enumerate(FUNNEL):
-            k = rise(t, t0s[i], 0.6)
-            bw = max(14, 920 * val / FUNNEL[0][1] * k)
-            by = PY + 72 + i * 100
-            rrect(ctx, PX, by, bw, 66, 8)
-            rgba(ctx, BLUE if i == 2 else mix(BLUE, WHITE, 0.42), f * clamp(k * 2))
-            ctx.fill()
-            s = f"<b>{int(round(val * ease(k))):,}</b>  {label}"
-            inside = 920 * val / FUNNEL[0][1] > 560
-            text(ctx, s, PX + 24 if inside else PX + bw + 20, by + 16, 26, FONT_SANS,
-                 WHITE if inside else INK, f * (clamp((k - 0.55) / 0.3) if inside else clamp(k * 1.5)))
-        k_sel = rise(t, c("run", "reported contrasts", 0.55), 0.45)
-        text(ctx, "<b>299</b> reported contrasts selected  →  <b>3</b> consensus maps",
-             PX, PY + 72 + 3 * 100 + 8, 26, FONT_SANS, INK, f * k_sel)
+    # Run
+    k = rise(t, run_send, 0.25)
+    bubble(ctx, RUN, sy(Y_D) + 10 * (1 - k), k)
+    stages = [("Abstract screening", c("run", "full review", 0.1), 1.3,
+               lambda p: f"1,847  →  {int(round(628 * p)):,} passed"),
+              ("Record screening", c("run", "screening papers", 0.3), 1.3,
+               lambda p: f"628  →  {int(round(153 * p))} included"),
+              ("Analysis selection", c("run", "reported contrasts", -0.2), 1.3,
+               lambda p: f"{int(round(299 * p))} analyses selected"),
+              ("Meta-analysis", c("run", "reported contrasts", 1.2), 0.9,
+               lambda p: f"{int(round(3 * p))} of 3 maps")]
+    for i, (name, t0, dur, fmt) in enumerate(stages):
+        pr = clamp((t - t0) / dur)
+        tool_row(ctx, CX, sy(Y_D + 78 + i * 66), CW, name, fmt(ease(pr)), rise(t, t0 - 0.25, 0.3), t, t0 + dur,
+                 h=54, bar=pr, mono=False)
+    k = rise(t, t_res - 0.6, 0.3)
+    w, _ = text(ctx, RUN_MSG, CX, sy(Y_D + 360), 23, FONT_SANS, INK, k)
+    link(ctx, "results page", CX + w + 8, sy(Y_D + 360), k)
+    ctx.restore()
 
-        b = a * rise(t, swap + 0.15, 0.55)
-        browser(ctx, "docs_results-overlay.png", PX, PY + 12 * (1 - b), PW, "localhost  ·  results", b)
+    # The browser that opens over the app: review page, then results
+    if active == 3:
+        b = a * rise(t, t_link + 0.1, 0.45)
+        if b > 0:
+            _, to = browser(ctx, "docs_review-page-decision.png", BX, BY + 14 * (1 - b), BW,
+                            "localhost  ·  review page", b)
+            ev = b * rise(t, t_ev, 0.45) * fall(t, t_assess - 0.05, 0.35)
+            x0, y0 = to(832, 622)
+            x1, y1 = to(2118, 1250)
+            rrect(ctx, x0, y0, x1 - x0, y1 - y0, 8)
+            rgba(ctx, ORANGE, ev)
+            ctx.set_line_width(4.5)
+            ctx.stroke()
+            z = b * rise(t, t_assess, 0.45)
+            if z > 0:
+                dy = 12 * (1 - z)
+                shadow(ctx, zx - 14, zy - 14 + dy, zw + 28, zh + 28, 12, z, 1.5)
+                rrect(ctx, zx - 14, zy - 14 + dy, zw + 28, zh + 28, 12)
+                rgba(ctx, WHITE, z)
+                ctx.fill_preserve()
+                rgba(ctx, ORANGE, z)
+                ctx.set_line_width(3.5)
+                ctx.stroke()
+                paste(ctx, "docs_review-page-decision.png", zx, zy + dy, zw, z, crop=(1508, 1336, 664, 86))
+    elif active == 4:
+        b = a * rise(t, t_res + 0.1, 0.5)
+        if b > 0:
+            browser(ctx, "docs_results-overlay.png", BX, BY + 14 * (1 - b), BW, "localhost  ·  results", b)
+
+    # The pointer, and a ring wherever it clicks
+    px, py = pointer_at(t, [(0.0, CX + CW - 260, IN_Y - 170, 0.6)] + [(ts, x, y, tr) for ts, (x, y), tr, _ in stops])
+    for ts, (x, y), _, clicks in stops:
+        if clicks:
+            click(ctx, t, ts, x, y)
+    pointer(ctx, px, py, win)
 
 
 # --------------------------------------------------------------------------- #
@@ -741,7 +1003,7 @@ def s_maps(ctx, t):
 
 
 # --------------------------------------------------------------------------- #
-# 9. Finale: Try it now. (clean deep navy, no kicker, no unclickable URL pill)
+# 9. Finale: Try it now. (the install, typed in a terminal)
 # --------------------------------------------------------------------------- #
 
 TERM = [
@@ -750,64 +1012,68 @@ TERM = [
     ("Plan a meta-analysis of emotion regulation", None),
 ]
 CPS = 38
+CORAL = rgb("#d97757")
 
 
 def s_cta(ctx, t):
     dark_page(ctx, band=170, progress=_PROGRESS)
     k = rise(t, 0.10, 0.5)
-    text(ctx, tight("Try it now.", -1400), 120, 108 + 10 * (1 - k), 86, FONT_SERIF, WHITE, k)
+    text(ctx, tight("Try it now.", -1400), 120, 86 + 10 * (1 - k), 86, FONT_SERIF, WHITE, k)
 
-    # Left: clean dark Claude Code terminal
+    # Left: Claude Code in a terminal
     a = rise(t, 0.30, 0.6)
-    x, y, w, h = 120, 246, 1060, 444
+    x, y, w, h = 120, 226, 1100, 584
     rrect(ctx, x, y, w, h, 12)
     rgba(ctx, rgb("#06101c"), a)
     ctx.fill_preserve()
     rgba(ctx, WHITE, 0.16 * a)
     ctx.set_line_width(1.5)
     ctx.stroke()
-    for i in range(3):
-        rgba(ctx, WHITE, 0.25 * a)
-        ctx.arc(x + 28 + i * 20, y + 26, 5.5, 0, 2 * math.pi)
+    for i, col in enumerate(LIGHTS):
+        rgba(ctx, col, 0.9 * a)
+        ctx.arc(x + 28 + i * 22, y + 25, 6.5, 0, 2 * math.pi)
         ctx.fill()
-    text(ctx, "Claude Code", x + w / 2, y + 14, 18, FONT_MED, rgb("#8ba3ba"), a, "center")
+    text(ctx, "claude  —  ~/emotion_regulation", x + w / 2, y + 13, 18, FONT_MED, rgb("#8ba3ba"), a, "center")
     hrule(ctx, x + 1, y + 50, w - 2, WHITE, 0.08 * a, 1.0)
+    text(ctx, "✻", x + 38, y + 74, 28, FONT_MONO, CORAL, a)
+    text(ctx, "Welcome to Claude Code", x + 78, y + 76, 26, FONT_MONO, WHITE, a)
+    text(ctx, "cwd: ~/emotion_regulation", x + 78, y + 116, 21, FONT_MONO, rgb("#8ba3ba"), a)
 
     starts = [c("cta", "add the plugin", -0.35)]
     starts.append(starts[0] + len(TERM[0][0]) / CPS + 0.65)
     starts.append(max(c("cta", "describe your first"), starts[1] + len(TERM[1][0]) / CPS + 0.65))
-    ly = y + 86
+    ly = y + 190
     for i, (cmd, done) in enumerate(TERM):
         if t < starts[i]:
             if i == 0:
-                text(ctx, "&gt;", x + 38, ly, 26, FONT_MONO, ORANGE_L, a)
-                text(ctx, caret(t), x + 74, ly, 26, FONT_MONO, WHITE, a)
+                text(ctx, "&gt;", x + 38, ly, 28, FONT_MONO, ORANGE_L, a)
+                text(ctx, caret(t), x + 78, ly, 28, FONT_MONO, WHITE, a)
             break
         s = typed(cmd, t, starts[i], CPS)
         end = starts[i] + len(cmd) / CPS
         live = t < end + (0.28 if done else 1e9)
-        text(ctx, "&gt;", x + 38, ly, 26, FONT_MONO, ORANGE_L, a)
-        text(ctx, esc(s) + (caret(t) if live else ""), x + 74, ly, 26, FONT_MONO, WHITE, a)
-        ly += 52
+        text(ctx, "&gt;", x + 38, ly, 28, FONT_MONO, ORANGE_L, a)
+        text(ctx, esc(s) + (caret(t) if live else ""), x + 78, ly, 28, FONT_MONO, WHITE, a)
+        ly += 56
         if done:
             d = rise(t, end + 0.22, 0.25)
-            check(ctx, x + 84, ly + 15, 17, rgb("#6fd08c"), a * d, 3.6)
-            text(ctx, done, x + 110, ly, 23, FONT_MONO, rgb("#6fd08c"), a * d)
-            ly += 64
+            check(ctx, x + 90, ly + 17, 18, rgb("#6fd08c"), a * d, 3.6)
+            text(ctx, done, x + 118, ly, 25, FONT_MONO, rgb("#6fd08c"), a * d)
+            ly += 74
 
-    text(ctx, "Also works in Codex, Gemini CLI, Cursor, and Antigravity.", 124, 724, 24, FONT_SANS, WHITE, 0.78 * a)
+    text(ctx, "Also works in Codex, Gemini CLI, Cursor, and Antigravity.", 124, 836, 24, FONT_SANS, WHITE, 0.78 * a)
 
-    # Right: Concept A mark + Synthesizer + clean typographic URL (no fake button pill)
+    # Right: the mark, the name, the address
     r = rise(t, 0.45, 0.7)
-    cx = 1525
-    family_icon(ctx, "synthesizer", cx, 356 + 10 * (1 - r), 184, r, ring=mix(BLUE_L, WHITE, 0.25))
-    text(ctx, tight("Synthesizer", -1100), cx, 478, 56, FONT_SERIF, WHITE, r, "center")
-    text(ctx, "Free and open source", cx, 558, 24, FONT_SANS, WHITE, 0.78 * r, "center")
+    cx = 1545
+    family_icon(ctx, "synthesizer", cx, 380 + 10 * (1 - r), 210, r, ring=mix(BLUE_L, WHITE, 0.25))
+    text(ctx, tight("Synthesizer", -1100), cx, 516, 62, FONT_SERIF, WHITE, r, "center")
+    text(ctx, "Free and open source", cx, 606, 26, FONT_SANS, WHITE, 0.78 * r, "center")
     u = rise(t, c("cta", "free and open source", 0.2), 0.5)
     label = "neurostuff.github.io/synthesizer"
     tw, _ = text_size(ctx, label, 28, FONT_MED)
-    text(ctx, label, cx, 626, 28, FONT_MED, mix(BLUE_L, WHITE, 0.35), u, "center")
-    hrule(ctx, cx - tw / 2, 666, tw, BLUE_L, 0.65 * u, 2.0)
+    text(ctx, label, cx, 682, 28, FONT_MED, mix(BLUE_L, WHITE, 0.35), u, "center")
+    hrule(ctx, cx - tw / 2, 722, tw, BLUE_L, 0.65 * u, 2.0)
 
     fb = rise(t, 0.7, 0.6)
     family_band(ctx, H - 85, fb, fb, fb, size=62)
@@ -824,7 +1090,7 @@ PLAN = [
     ("auto", s_auto, ["auto"], 0.6, 0.9, 0),
     ("intro", s_intro, ["intro"], 0.7, 1.1, 0),
     ("agent", s_agent, ["agent"], 0.6, 0.9, 0),
-    ("walk", s_walk, ["chat", "plan", "protocol", "pilot", "run"], 0.6, 1.1, 0.55),
+    ("walk", s_walk, ["chat", "plan", "protocol", "pilot", "run"], 0.6, 1.7, 0.55),
     ("example", s_example, ["example"], 0.6, 1.6, 0),
     ("maps", s_maps, ["maps"], 0.6, 1.6, 0),
     ("cta", s_cta, ["cta"], 0.6, 2.4, 0),
