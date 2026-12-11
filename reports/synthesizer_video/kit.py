@@ -1,8 +1,14 @@
-"""Drawing kit for the Synthesizer intro video: theme, timing, text, shapes, images.
+"""Drawing kit for the Synthesizer intro video: editorial Neurosynth-family theme.
 
-The look follows the Neurosynth Compose landing page: its blue (#0077b6), navy (#023e8a) and
-orange (#ef8a24) from the frontend's MUI theme, Roboto, a blue hero with white type, and white
-content areas with soft cards. Needs pycairo and PyGObject (Pango, PangoCairo).
+Visual system:
+- Deep architectural navy (#0b1d33) for hero, pivot, and finale bookends so the video contrasts
+  cleanly when embedded on both Neurosynth Compose (#0077b6 hero) and the Synthesizer docs
+  (#ffffff gallery ground) without synthetic dark-mode neon glows.
+- Cool-slate content ground (#eaf0f6) with editorial whitespace and crisp 1 px hairline rules
+  rather than stacked drop-shadow cards, decorative pills, or fake website navbars.
+- Typography matching the Synthesizer docs: Source Serif 4 strictly for primary display titles
+  and the Synthesizer wordmark; IBM Plex Sans across all UI labels, subheads, and body copy;
+  Roboto Mono solely for terminal commands and paths.
 """
 
 import json
@@ -27,40 +33,63 @@ def rgb(h):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
-# Neurosynth Compose's palette (neurosynth-frontend/src/index.tsx).
+# Neurosynth family palette + Synthesizer editorial surfaces.
 BLUE, BLUE_L, NAVY = rgb("#0077b6"), rgb("#0096c7"), rgb("#023e8a")
-ORANGE, ORANGE_L = rgb("#ef8a24"), rgb("#f6b26b")
+CERULEAN = rgb("#0b5ea8")
+DARK_TOP, DARK_BOT, DARK_BAND = rgb("#0b1d33"), rgb("#0e2540"), rgb("#081526")
+ORANGE, ORANGE_L = rgb("#d97718"), rgb("#ef9b45")
 WHITE = (1.0, 1.0, 1.0)
-PAPER = rgb("#f4f8fb")          # content background
-INK = rgb("#12283a")
-MUTED = rgb("#51657a")
-DIM = rgb("#8496a8")
-LINE = rgb("#d5dee7")
-TINT = rgb("#e6f1f8")           # light blue fill
-GREEN = rgb("#2e9d57")
-RED = rgb("#d9534f")
-GREY = rgb("#7d8b99")
+PAPER = rgb("#eaf0f6")          # cool-slate content ground (contrasts cleanly on white docs)
+SURFACE = rgb("#dfe8f1")        # quiet secondary tint for summary bands
+CARD_BG = WHITE
+INK = rgb("#102436")
+MUTED = rgb("#465a6e")
+DIM = rgb("#6b7f93")
+LINE = rgb("#c5d3e0")
+TINT = rgb("#ddecf7")
+GREEN = rgb("#1f8247")
+RED = rgb("#c43e3a")
+GREY = rgb("#68798a")
+
+# Typography: 2 core families (Source Serif 4 for display + wordmark, IBM Plex Sans for everything else),
+# plus Roboto Mono strictly for terminal/code.
+FONT_SERIF = "Source Serif 4 SemiBold"
+FONT_SANS = "IBM Plex Sans"
+FONT_MED = "IBM Plex Sans Medium"
+FONT_BOLD = "IBM Plex Sans SemiBold"
+FONT_MONO = "Roboto Mono"
 
 # --------------------------------------------------------------------------- #
 # Narration timing
 # --------------------------------------------------------------------------- #
 
 CLIPS = json.loads((AUDIO / "clips.json").read_text()) if (AUDIO / "clips.json").exists() else {}
-ESTIMATE = 0.066                # seconds per character, when a line has no clip yet
+ESTIMATE = 0.062                # ~155 wpm when a line has no matching clip yet
+
+
+def _active_clip(key):
+    """Use the cached audio clip only if its text still matches narration.LINES[key]."""
+    from narration import LINES
+    clip = CLIPS.get(key)
+    if clip and key in LINES and clip.get("text") == LINES[key]:
+        return clip
+    return None
 
 
 def speech(key):
     """Seconds the line takes."""
-    if key in CLIPS:
-        return CLIPS[key]["seconds"]
+    clip = _active_clip(key)
+    if clip:
+        return clip["seconds"]
     from narration import LINES
     return len(LINES[key]) * ESTIMATE
 
 
 def said(key, phrase):
     """Seconds into the line `key` at which `phrase` starts being spoken."""
-    if key in CLIPS:
-        text, starts = CLIPS[key]["text"], CLIPS[key].get("starts")
+    clip = _active_clip(key)
+    if clip:
+        text, starts = clip["text"], clip.get("starts")
     else:
         from narration import LINES
         text, starts = LINES[key], None
@@ -86,12 +115,12 @@ def ease_out(x):
     return 1 - (1 - x) ** 3
 
 
-def rise(t, t0, d=0.5):
+def rise(t, t0, d=0.45):
     """0 before t0, eased to 1 over d seconds."""
     return ease_out((t - t0) / d)
 
 
-def fall(t, t0, d=0.4):
+def fall(t, t0, d=0.35):
     """1 before t0, eased to 0 over d seconds."""
     return 1 - ease((t - t0) / d)
 
@@ -122,7 +151,7 @@ def rgba(ctx, c, a=1.0):
     ctx.set_source_rgba(c[0], c[1], c[2], a)
 
 
-def layout_for(ctx, s, size, font="Roboto", width=None, align="left", spacing=None):
+def layout_for(ctx, s, size, font=FONT_SANS, width=None, align="left", spacing=None):
     lay = PangoCairo.create_layout(ctx)
     PangoCairo.context_set_font_options(lay.get_context(), FONT_OPTIONS)
     fd = Pango.FontDescription.from_string(font)
@@ -139,7 +168,7 @@ def layout_for(ctx, s, size, font="Roboto", width=None, align="left", spacing=No
     return lay
 
 
-def text(ctx, s, x, y, size, font="Roboto", color=INK, alpha=1.0, align="left", width=None, spacing=None):
+def text(ctx, s, x, y, size, font=FONT_SANS, color=INK, alpha=1.0, align="left", width=None, spacing=None):
     """Draw Pango markup with its top edge at y; x is the left edge, centre or right edge per
     align. Returns (width, height)."""
     if alpha <= 0:
@@ -155,17 +184,33 @@ def text(ctx, s, x, y, size, font="Roboto", color=INK, alpha=1.0, align="left", 
     return w, h
 
 
-def text_size(ctx, s, size, font="Roboto", width=None):
+def text_size(ctx, s, size, font=FONT_SANS, width=None):
     return layout_for(ctx, s, size, font, width).get_pixel_size()
 
 
-def spaced(s, tracking=2600):
+def tight(s, tracking=-900):
     return f"<span letter_spacing='{tracking}'>{s}</span>"
 
 
 # --------------------------------------------------------------------------- #
-# Shapes
+# Shapes & Hairlines
 # --------------------------------------------------------------------------- #
+
+def hrule(ctx, x, y, w, color=LINE, alpha=1.0, lw=1.5):
+    if alpha <= 0:
+        return
+    rgba(ctx, color, alpha)
+    ctx.rectangle(x, y, w, lw)
+    ctx.fill()
+
+
+def vrule(ctx, x, y, h, color=LINE, alpha=1.0, lw=1.5):
+    if alpha <= 0:
+        return
+    rgba(ctx, color, alpha)
+    ctx.rectangle(x, y, lw, h)
+    ctx.fill()
+
 
 def rrect(ctx, x, y, w, h, r):
     r = max(0, min(r, w / 2, h / 2))
@@ -178,14 +223,15 @@ def rrect(ctx, x, y, w, h, r):
 
 
 def shadow(ctx, x, y, w, h, r, alpha=1.0, depth=1.0):
-    for i, a in enumerate((0.030, 0.030, 0.025, 0.020)):
+    for i, a in enumerate((0.026, 0.022, 0.016)):
         g = (i + 1) * 3.0 * depth
-        rrect(ctx, x - g, y - g + 5 * depth, w + 2 * g, h + 2 * g, r + g)
-        rgba(ctx, (0.05, 0.15, 0.25), a * alpha)
+        rrect(ctx, x - g, y - g + 4 * depth, w + 2 * g, h + 2 * g, r + g)
+        rgba(ctx, (0.04, 0.10, 0.18), a * alpha)
         ctx.fill()
 
 
-def card(ctx, x, y, w, h, alpha=1.0, r=14, fill=WHITE, border=LINE, lift=True):
+def card(ctx, x, y, w, h, alpha=1.0, r=10, fill=CARD_BG, border=LINE, lift=False):
+    """Crisp flat editorial container (shadow off by default; reserve lift for real app windows)."""
     if alpha <= 0:
         return
     if lift:
@@ -200,41 +246,7 @@ def card(ctx, x, y, w, h, alpha=1.0, r=14, fill=WHITE, border=LINE, lift=True):
     ctx.new_path()
 
 
-def pill(ctx, x, y, w, h, color, alpha=1.0, label=None, size=22, fill=0.12, font="Roboto Medium", ink=None):
-    """A rounded tag with its top-left at (x, y)."""
-    if alpha <= 0:
-        return
-    rrect(ctx, x, y, w, h, h / 2)
-    rgba(ctx, color, fill * alpha)
-    ctx.fill_preserve()
-    rgba(ctx, color, alpha)
-    ctx.set_line_width(2)
-    ctx.stroke()
-    if label:
-        _, th = text_size(ctx, label, size, font)
-        text(ctx, label, x + w / 2, y + (h - th) / 2, size, font, ink or color, alpha, "center")
-
-
-def chip(ctx, x, y, label, color, alpha=1.0, size=24, pad=22, h=52, solid=False, font="Roboto Medium"):
-    """A tag sized to its label. Returns its width."""
-    w = text_size(ctx, label, size, font)[0] + 2 * pad
-    if alpha > 0:
-        rrect(ctx, x, y, w, h, h / 2)
-        if solid:
-            rgba(ctx, color, alpha)
-            ctx.fill()
-        else:
-            rgba(ctx, color, 0.12 * alpha)
-            ctx.fill_preserve()
-            rgba(ctx, color, alpha)
-            ctx.set_line_width(2)
-            ctx.stroke()
-        _, th = text_size(ctx, label, size, font)
-        text(ctx, label, x + pad, y + (h - th) / 2, size, font, WHITE if solid else color, alpha)
-    return w
-
-
-def check(ctx, cx, cy, s, color, alpha=1.0, width=5):
+def check(ctx, cx, cy, s, color, alpha=1.0, width=4.5):
     if alpha <= 0:
         return
     ctx.save()
@@ -242,14 +254,14 @@ def check(ctx, cx, cy, s, color, alpha=1.0, width=5):
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
     ctx.set_line_width(width)
     rgba(ctx, color, alpha)
-    ctx.move_to(cx - s * 0.5, cy)
-    ctx.line_to(cx - s * 0.12, cy + s * 0.38)
-    ctx.line_to(cx + s * 0.55, cy - s * 0.42)
+    ctx.move_to(cx - s * 0.48, cy)
+    ctx.line_to(cx - s * 0.12, cy + s * 0.36)
+    ctx.line_to(cx + s * 0.52, cy - s * 0.40)
     ctx.stroke()
     ctx.restore()
 
 
-def cross(ctx, cx, cy, s, color, alpha=1.0, width=5):
+def cross(ctx, cx, cy, s, color, alpha=1.0, width=4.5):
     if alpha <= 0:
         return
     ctx.save()
@@ -257,24 +269,13 @@ def cross(ctx, cx, cy, s, color, alpha=1.0, width=5):
     ctx.set_line_width(width)
     rgba(ctx, color, alpha)
     for sx in (-1, 1):
-        ctx.move_to(cx - s * 0.4, cy - sx * s * 0.4)
-        ctx.line_to(cx + s * 0.4, cy + sx * s * 0.4)
+        ctx.move_to(cx - s * 0.36, cy - sx * s * 0.36)
+        ctx.line_to(cx + s * 0.36, cy + sx * s * 0.36)
     ctx.stroke()
     ctx.restore()
 
 
-def badge(ctx, cx, cy, r, color, alpha=1.0, mark="check"):
-    """A filled disc with a white check or cross."""
-    if alpha <= 0:
-        return
-    rgba(ctx, color, alpha)
-    ctx.arc(cx, cy, r, 0, 2 * math.pi)
-    ctx.fill()
-    (check if mark == "check" else cross)(ctx, cx, cy + (r * 0.05 if mark == "check" else 0), r * 0.95, WHITE,
-                                          alpha, max(3, r * 0.2))
-
-
-def arrow(ctx, x0, y0, x1, y1, color, alpha=1.0, width=3, head=14):
+def arrow(ctx, x0, y0, x1, y1, color, alpha=1.0, width=2.5, head=12):
     if alpha <= 0:
         return
     ctx.save()
@@ -324,8 +325,6 @@ def image(name):
 
 
 def paste(ctx, name, x, y, w, alpha=1.0, crop=None, radius=0):
-    """Draw an image (or the crop (left, top, width, height) of it, in its own pixels) w wide with
-    its top-left at (x, y). Returns the height drawn."""
     img = image(name)
     cl, ct, cw, ch = crop or (0, 0, img.get_width(), img.get_height())
     s = w / cw
@@ -348,25 +347,21 @@ def paste(ctx, name, x, y, w, alpha=1.0, crop=None, radius=0):
 
 
 def browser(ctx, name, x, y, w, url, alpha=1.0, crop=None):
-    """A screenshot in a light browser window. Returns (height, to_screen): to_screen maps a point
-    in the image's own pixels to the frame."""
+    """A real application screenshot in a restrained browser window."""
     img = image(name)
     cl, ct, cw, ch = crop or (0, 0, img.get_width(), img.get_height())
     s = w / cw
-    h, bar = ch * s, 46
+    h, bar = ch * s, 40
     if alpha > 0:
-        shadow(ctx, x, y, w, h + bar, 14, alpha, 1.4)
-        rrect(ctx, x, y, w, h + bar, 14)
-        rgba(ctx, rgb("#e9eef3"), alpha)
+        shadow(ctx, x, y, w, h + bar, 10, alpha, 1.2)
+        rrect(ctx, x, y, w, h + bar, 10)
+        rgba(ctx, rgb("#dde6ef"), alpha)
         ctx.fill()
-        for i, c in enumerate((rgb("#f26b5e"), rgb("#f5bf4f"), rgb("#5fc454"))):
-            rgba(ctx, c, alpha)
-            ctx.arc(x + 26 + i * 22, y + bar / 2, 6.5, 0, 2 * math.pi)
+        for i in range(3):
+            rgba(ctx, DIM, 0.45 * alpha)
+            ctx.arc(x + 24 + i * 19, y + bar / 2, 5.5, 0, 2 * math.pi)
             ctx.fill()
-        rrect(ctx, x + 110, y + 9, w - 220, bar - 18, (bar - 18) / 2)
-        rgba(ctx, WHITE, alpha)
-        ctx.fill()
-        text(ctx, esc(url), x + w / 2, y + 12, 18, "Roboto", MUTED, alpha, "center")
+        text(ctx, esc(url), x + w / 2, y + 10, 16, FONT_SANS, MUTED, alpha, "center")
         ctx.save()
         ctx.rectangle(x, y + bar, w, h)
         ctx.clip()
@@ -378,7 +373,7 @@ def browser(ctx, name, x, y, w, url, alpha=1.0, crop=None):
         ctx.get_source().set_filter(cairo.FILTER_BEST)
         ctx.paint_with_alpha(alpha)
         ctx.restore()
-        rrect(ctx, x, y, w, h + bar, 14)
+        rrect(ctx, x, y, w, h + bar, 10)
         rgba(ctx, LINE, alpha)
         ctx.set_line_width(1.5)
         ctx.stroke()
@@ -393,64 +388,79 @@ def brain(ctx, name, x, y, w, alpha=1.0):
 
 
 # --------------------------------------------------------------------------- #
-# Page furniture
+# Page furniture (zero eyebrows, zero fake navbars, clean hairline restraint)
 # --------------------------------------------------------------------------- #
 
-SECTIONS = ["THE PROBLEM", "HOW IT WORKS", "WHY IT'S BETTER", "EVIDENCE", "GET STARTED"]
-NAV_H = 84
+def synth_icon(ctx, cx, cy, size, alpha=1.0, ring=None):
+    if alpha <= 0:
+        return
+    paste(ctx, "icon_synthesizer.png", cx - size / 2, cy - size / 2, size, alpha)
+    if ring:
+        rgba(ctx, ring, alpha)
+        ctx.set_line_width(max(1.8, size * 0.022))
+        ctx.arc(cx, cy, size / 2, 0, 2 * math.pi)
+        ctx.stroke()
 
 
-def wordmark(ctx, x, y, size, alpha=1.0, color=WHITE, logo=True):
-    """Compose's logo and a lowercase wordmark, as in its navbar. (x, y) is the top-left of the logo;
-    size is the logo's diameter. Returns the total width."""
+def wordmark(ctx, x, y, size, alpha=1.0, color=WHITE, logo=True, ring=None):
     if logo:
-        paste(ctx, "logo_compose.png", x, y, size, alpha)
-    tx = x + (size * 1.28 if logo else 0)
-    tw, th = text_size(ctx, "synthesizer", size * 0.66, "Roboto Light")
-    text(ctx, "synthesizer", tx, y + (size - th) / 2 - size * 0.02, size * 0.66, "Roboto Light", color, alpha)
+        synth_icon(ctx, x + size / 2, y + size / 2, size, alpha, ring=ring)
+    tx = x + (size * 1.24 if logo else 0)
+    fs = size * 0.68
+    tw, th = text_size(ctx, tight("Synthesizer", -1200), fs, FONT_SERIF)
+    text(ctx, tight("Synthesizer", -1200), tx, y + (size - th) / 2 - size * 0.02, fs, FONT_SERIF, color, alpha)
     return tx - x + tw
 
 
-def light_page(ctx, section=None):
-    """The content background with a Compose-style navbar; `section` is highlighted in it."""
+def progress_bar(ctx, frac, dark=False):
+    if frac is None:
+        return
+    rgba(ctx, WHITE if dark else BLUE, 0.12)
+    ctx.rectangle(0, H - 4, W, 4)
+    ctx.fill()
+    rgba(ctx, BLUE_L if dark else BLUE, 0.85)
+    ctx.rectangle(0, H - 4, W * clamp(frac), 4)
+    ctx.fill()
+
+
+def light_page(ctx, progress=None):
+    """Calm cool-slate ground with top brand edge, subtle corner mark, and zero eyebrow clutter."""
     rgba(ctx, PAPER)
     ctx.paint()
     rgba(ctx, BLUE)
-    ctx.rectangle(0, 0, W, NAV_H)
+    ctx.rectangle(0, 0, W, 3)
     ctx.fill()
-    wordmark(ctx, 80, 17, 50)
-    x = W - 80
-    for name in reversed(SECTIONS):
-        on = name == section
-        w, _ = text_size(ctx, spaced(esc(name), 1400), 19, "Roboto Medium")
-        x -= w
-        text(ctx, spaced(esc(name), 1400), x, 31, 19, "Roboto Medium", WHITE, 1.0 if on else 0.62)
-        if on:
-            rgba(ctx, ORANGE)
-            ctx.rectangle(x, NAV_H - 6, w - 2, 6)
-            ctx.fill()
-        x -= 44
+    # Quiet brand mark top-right (sentence-case serif, no fake nav links)
+    tw, _ = text_size(ctx, "Synthesizer", 23, FONT_SERIF)
+    rx = W - 120 - tw
+    synth_icon(ctx, rx - 22, 54, 30, 0.92)
+    text(ctx, "Synthesizer", rx, 39, 23, FONT_SERIF, INK, 0.82)
+    progress_bar(ctx, progress, dark=False)
 
 
-def blue_page(ctx, band=0):
-    """The Compose hero: blue, with an optional navy band `band` pixels tall along the bottom."""
+def dark_page(ctx, band=0, progress=None):
+    """Clean architectural midnight-navy backdrop (no synthetic radial neon glow)."""
     g = cairo.LinearGradient(0, 0, 0, H)
-    g.add_color_stop_rgb(0, *mix(BLUE, BLUE_L, 0.25))
-    g.add_color_stop_rgb(1, *BLUE)
+    g.add_color_stop_rgb(0, *DARK_TOP)
+    g.add_color_stop_rgb(1, *DARK_BOT)
     ctx.set_source(g)
     ctx.paint()
     if band:
-        rgba(ctx, NAVY)
+        rgba(ctx, DARK_BAND)
         ctx.rectangle(0, H - band, W, band)
         ctx.fill()
+        rgba(ctx, WHITE, 0.12)
+        ctx.rectangle(0, H - band, W, 1.5)
+        ctx.fill()
+    progress_bar(ctx, progress, dark=True)
 
 
-def heading(ctx, s, t, t0=0.15, y=132, size=54, color=INK, width=1680):
-    p = rise(t, t0, 0.6)
-    return text(ctx, s, 120, y + 14 * (1 - p), size, "Roboto Medium", color, p, width=width)
+def heading(ctx, s, t, t0=0.10, y=54, size=56, color=INK, width=1480):
+    """Sections open directly with their display headline — no pre-heading eyebrow."""
+    p = rise(t, t0, 0.5)
+    return text(ctx, tight(s, -900), 120, y + 10 * (1 - p), size, FONT_SERIF, color, p, width=width)
 
 
 def footer(ctx, s, alpha=1.0, color=DIM):
-    """A source note, its last line 30 px above the bottom edge."""
-    _, h = text_size(ctx, s, 19, "Roboto", 1680)
-    text(ctx, s, 120, H - 30 - h, 19, "Roboto", color, alpha, width=1680)
+    _, h = text_size(ctx, s, 18, FONT_SANS, 1680)
+    text(ctx, s, 120, H - 24 - h, 18, FONT_SANS, color, alpha, width=1680)

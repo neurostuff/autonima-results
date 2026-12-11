@@ -35,60 +35,51 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 AUDIO = HERE / "audio"
 
-ELEVEN_MODEL = "eleven_multilingual_v2"
+ELEVEN_MODEL = "eleven_v4"
 ELEVEN_SETTINGS = {"stability": 0.5, "similarity_boost": 0.75, "style": 0.1, "use_speaker_boost": True,
                    "speed": 1.05}
 VOICES = {
+    "Sarah": "EXAVITQu4vr4xnSDxMaL",      # mature, reassuring; American (chosen 2026-12-10, on v4)
     "Bella": "hpp4J3VqNfWAUOO0d1Us",      # professional, bright, warm; American (the voice chosen 2026-11-06)
     "Matilda": "XrExE9yKIg1WjnnlVkGX",
     "Eric": "cjVigY5qzO86Huf0OWal",
     # Voice Library voices: the API serves them on paid plans only.
     "SarahLibrary": "Nhs7eitvQWFTQBsf0yiT",
 }
-VOICE = "Bella"
+VOICE = "Sarah"
 
 # Written for the ear: short sentences, one idea each. Keys are the beats make_video.py times its
 # scenes to, in order. Numbers are spelled the way they should be said.
 LINES = {
     "title": "This is Synthesizer, the newest addition to the Neurosynth family.",
-    "why": ("No single neuroimaging study tells the whole story. Meta-analysis combines findings across "
-            "hundreds of papers to see what actually holds up."),
-    "manual": "The catch is that doing one by hand is slow, often taking over a thousand hours.",
-    "compose": ("We built Neurosynth Compose to make manual reviews much more manageable, though running "
-                "one carefully is still a big commitment."),
-    "auto": ("At the other extreme, the original Neurosynth gives you an automated map in seconds, but it "
-             "matches papers by keyword and pools every result they report."),
-    "intro": ("To bridge that gap, we're introducing Synthesizer, an agentic workflow for systematic "
-              "neuroimaging meta-analysis."),
-    "agent": ("It uses AI agents to screen the literature right inside the coding agent you already use, "
-              "like Claude, Codex, Gemini, and others. You don't need separate API keys or a new "
-              "subscription."),
-    "chat": "Getting started is straightforward: you just describe your meta-analysis in plain language.",
-    "plan": ("The agent plans the review with you, working out where to search, which populations to "
-             "include, and which meta-analyses to run."),
-    "protocol": ("Your answers become explicit, numbered criteria. Once you confirm them, they're locked "
-                 "in as a registered protocol before a single paper is judged."),
-    "pilot": ("Next, it runs a pilot on a small sample. A review page shows each decision alongside its "
-              "evidence, so you can agree or disagree and refine the rules."),
-    "judges": ("Under the hood, the judges are separate, isolated agents working strictly from the "
-               "registered protocol. Any rule change is logged as a formal amendment, keeping the review "
-               "transparent, traceable, and reproducible."),
-    "run": ("Once the protocol is finalized, you run the full review. Synthesizer screens the papers, "
-            "selects the analyses, and builds your maps in a fraction of the time."),
-    "how": ("There are two main reasons this works better than earlier automated tools. First, it applies "
-            "your own criteria, like a manual review. And second, it selects individual analyses instead "
-            "of pooling everything."),
-    "example": ("Take this emotion regulation study, for example. It reports seven analyses. Synthesizer "
-                "routes one to the up-regulation map, one to down-regulation, and excludes the other five, "
-                "recording a reason for each."),
-    "maps": ("The result is a map that closely matches the expert meta-analysis, while a keyword-based "
-             "approach ends up much further off."),
-    "validation": ("We validated the approach on Neuro-Meta-Bench, a benchmark of published expert "
-                   "meta-analyses. In twenty-six out of twenty-seven cases, it came closer to the expert "
-                   "map than search-only automation."),
-    "cta": ("It's free and open source. To try it out, just add the Synthesizer plugin to your coding "
-            "agent and describe your first review."),
-    "outro": "That's Synthesizer, part of the Neurosynth family.",
+    "compose": ("Rigorous neuroimaging meta-analysis by hand can take over a thousand hours. We built "
+                "Neurosynth Compose to help, but screening hundreds of papers yourself is still a big "
+                "commitment."),
+    "auto": ("At the other extreme, the original Neurosynth gives you a map in seconds. The tradeoff is "
+             "noise: keyword matching pulls in irrelevant papers, and pooling every result mixes "
+             "unrelated contrasts together."),
+    "intro": ("To bridge that gap, we built Synthesizer, an agentic workflow for systematic neuroimaging "
+              "meta-analysis."),
+    "agent": ("AI agents handle the screening right inside the coding agent you already use, like Claude, "
+              "Codex, Gemini, and others, with no API keys or new subscription."),
+    "chat": "To start, just describe your meta-analysis in plain language.",
+    "plan": ("The agent plans the review with you: where to search, which populations to include, and "
+             "which meta-analyses to run."),
+    "protocol": ("Those choices become numbered criteria, locked into a registered protocol before any "
+                 "paper is screened."),
+    "pilot": ("Next, Synthesizer runs a quick pilot on around forty studies. A review page shows each "
+              "decision beside its evidence, letting you assess the criteria and amend the protocol as "
+              "needed."),
+    "run": ("Once the protocol looks good, Synthesizer runs the full review: screening papers, selecting "
+            "the reported contrasts or analyses that match, and building your maps."),
+    "example": ("Unlike earlier automated tools, Synthesizer applies your criteria and judges individual "
+                "analyses. Out of seven in this emotion regulation study, it sends one to up-regulation, "
+                "one to down-regulation, and excludes the other five."),
+    "maps": ("The result closely matches the expert map, while a keyword-based synthesis is much further "
+             "off. Across Neuro-Meta-Bench, this workflow beat search-only automation on twenty-six out "
+             "of twenty-seven expert meta-analyses."),
+    "cta": ("Try it now. Synthesizer is free and open source; just add the plugin to your coding agent "
+            "and describe your first review."),
 }
 
 

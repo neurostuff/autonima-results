@@ -44,7 +44,6 @@ def shrink(src: Path, dst: Path, width: int):
 def main():
     OUT.mkdir(exist_ok=True)
     crisp_logo(COMPOSE / "public" / "static" / "synth.png", OUT / "logo_compose.png")
-    shrink(COMPOSE / "src" / "assets" / "images" / "logo.png", OUT / "logo_neurosynth.png", 600)
     shrink(SYNTH / ".claude-plugin" / "icon.png", OUT / "icon_synthesizer.png", 512)
     # Screenshots from the Synthesizer docs (emotion regulation example review).
     for name in ("agent-chat", "review-page-decision", "results-overlay", "results-report",

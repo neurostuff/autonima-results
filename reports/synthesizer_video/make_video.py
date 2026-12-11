@@ -1,15 +1,13 @@
-"""Synthesizer intro video, in Neurosynth Compose's look (1080p, 30 fps, narrated).
+"""Synthesizer intro video (1080p, 30 fps, ~2 min, 9 scenes).
 
     python3 reports/synthesizer_video/make_video.py                    # renders synthesizer_intro.mp4
     python3 reports/synthesizer_video/make_video.py --still 52.0       # one frame, by time
-    python3 reports/synthesizer_video/make_video.py --at example:9     # one frame, 9 s into a scene
+    python3 reports/synthesizer_video/make_video.py --at example:end   # one frame, at end of a scene
     python3 reports/synthesizer_video/make_video.py --schedule         # scene and narration times
 
 Scenes are timed to the narration (narration.py writes audio/clips.json with each line's length
-and when each character is spoken), so things come on screen as they are named. Without clips
-the lengths are estimated from the text and the video renders silent.
-Assets: prepare_assets.py, render_brains.py, capture_sites.py. Every number on screen is listed
-in NUMBERS.md with its source.
+and character timings). When clips are absent or outdated, lengths are estimated from LINES so
+stills and schedules always work without spending TTS quota.
 """
 
 import argparse
@@ -24,12 +22,15 @@ from pathlib import Path
 
 import cairo
 
-from kit import (ASSETS, AUDIO, BLUE, BLUE_L, CLIPS, DIM, FPS, GREEN, GREY, H, HERE, INK, LINE, MUTED, NAVY,
-                 ORANGE, ORANGE_L, PAPER, RED, TINT, W, WHITE, arrow, badge, blue_page, brain, browser, card,
-                 check, chip, clamp, cross, ease, esc, fall, footer, heading, lerp, light_page, lock, mix,
-                 paste, pill, rgb, rgba, rise, rrect, said, shadow, spaced, speech, text, text_size, wordmark)
+from kit import (ASSETS, AUDIO, BLUE, BLUE_L, CERULEAN, CLIPS, DARK_BAND, DARK_TOP, DIM, FONT_BOLD,
+                 FONT_MED, FONT_MONO, FONT_SANS, FONT_SERIF, FPS, GREEN, GREY, H, HERE, INK, LINE,
+                 MUTED, NAVY, ORANGE, ORANGE_L, PAPER, RED, SURFACE, TINT, W, WHITE, _active_clip,
+                 arrow, brain, browser, card, check, clamp, cross, dark_page, ease, esc, fall,
+                 heading, hrule, lerp, light_page, lock, mix, paste, rgb, rgba, rise, rrect,
+                 said, shadow, speech, synth_icon, text, text_size, tight, vrule, wordmark)
 
 ST = {}                          # narration key -> seconds into its scene at which the line starts
+_PROGRESS = 0.0                  # updated per rendered frame for the bottom progress bar
 
 
 def c(key, phrase=None, shift=0.0):
@@ -37,12 +38,7 @@ def c(key, phrase=None, shift=0.0):
     return ST[key] + (said(key, phrase) if phrase else 0.0) + shift
 
 
-def rnd(i, k=0):
-    return (math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1
-
-
-def typed(s, t, t0, cps=26):
-    """The part of s typed by time t, starting at t0."""
+def typed(s, t, t0, cps=28):
     return s[:int(clamp((t - t0) * cps, 0, len(s)))]
 
 
@@ -51,428 +47,344 @@ def caret(t):
 
 
 # --------------------------------------------------------------------------- #
-# Small drawings
+# Brand marks & Option-1 Neurosynth family strip
 # --------------------------------------------------------------------------- #
 
-def glyph(ctx, kind, cx, cy, s, color, a=1.0):
-    """Line icons about 2*s across."""
-    if a <= 0:
-        return
-    ctx.save()
-    rgba(ctx, color, a)
-    ctx.set_line_width(max(2.5, s * 0.15))
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    if kind == "search":
-        ctx.arc(cx - s * 0.18, cy - s * 0.18, s * 0.58, 0, 2 * math.pi)
-        ctx.stroke()
-        ctx.move_to(cx + s * 0.28, cy + s * 0.28)
-        ctx.line_to(cx + s * 0.85, cy + s * 0.85)
-        ctx.stroke()
-    elif kind == "screen":
-        ctx.move_to(cx - s * 0.9, cy - s * 0.7)
-        ctx.line_to(cx + s * 0.9, cy - s * 0.7)
-        ctx.line_to(cx + s * 0.22, cy + s * 0.1)
-        ctx.line_to(cx + s * 0.22, cy + s * 0.8)
-        ctx.line_to(cx - s * 0.22, cy + s * 0.55)
-        ctx.line_to(cx - s * 0.22, cy + s * 0.1)
-        ctx.close_path()
-        ctx.stroke()
-    elif kind == "extract":
-        rrect(ctx, cx - s * 0.9, cy - s * 0.7, s * 1.8, s * 1.4, s * 0.12)
-        ctx.stroke()
-        for v in (-0.22, 0.24):
-            ctx.move_to(cx - s * 0.9, cy + s * v)
-            ctx.line_to(cx + s * 0.9, cy + s * v)
-        ctx.move_to(cx - s * 0.25, cy - s * 0.7)
-        ctx.line_to(cx - s * 0.25, cy + s * 0.7)
-        ctx.stroke()
-    elif kind == "analyse":
-        for r in (0.85, 0.5):
-            ctx.arc(cx, cy, s * r, 0, 2 * math.pi)
-            ctx.stroke()
-        ctx.arc(cx, cy, s * 0.17, 0, 2 * math.pi)
-        ctx.fill()
-    elif kind == "person":
-        ctx.arc(cx, cy - s * 0.42, s * 0.36, 0, 2 * math.pi)
-        ctx.stroke()
-        ctx.arc(cx, cy + s * 0.95, s * 0.78, math.pi * 1.12, math.pi * 1.88)
-        ctx.stroke()
-    elif kind == "doc":
-        ctx.move_to(cx - s * 0.6, cy - s * 0.85)
-        ctx.line_to(cx + s * 0.25, cy - s * 0.85)
-        ctx.line_to(cx + s * 0.6, cy - s * 0.5)
-        ctx.line_to(cx + s * 0.6, cy + s * 0.85)
-        ctx.line_to(cx - s * 0.6, cy + s * 0.85)
-        ctx.close_path()
-        ctx.stroke()
-        for v in (-0.2, 0.15, 0.5):
-            ctx.move_to(cx - s * 0.3, cy + s * v)
-            ctx.line_to(cx + s * 0.3, cy + s * v)
-        ctx.stroke()
-    elif kind == "key":
-        ctx.arc(cx - s * 0.45, cy, s * 0.36, 0, 2 * math.pi)
-        ctx.stroke()
-        ctx.move_to(cx - s * 0.09, cy)
-        ctx.line_to(cx + s * 0.85, cy)
-        ctx.move_to(cx + s * 0.5, cy)
-        ctx.line_to(cx + s * 0.5, cy + s * 0.32)
-        ctx.move_to(cx + s * 0.78, cy)
-        ctx.line_to(cx + s * 0.78, cy + s * 0.26)
-        ctx.stroke()
-    elif kind == "plan":
-        rrect(ctx, cx - s * 0.9, cy - s * 0.58, s * 1.8, s * 1.16, s * 0.16)
-        ctx.stroke()
-        ctx.move_to(cx - s * 0.9, cy - s * 0.18)
-        ctx.line_to(cx + s * 0.9, cy - s * 0.18)
-        ctx.move_to(cx - s * 0.55, cy + s * 0.26)
-        ctx.line_to(cx - s * 0.1, cy + s * 0.26)
-        ctx.stroke()
-    ctx.restore()
-
-
-def icon_disc(ctx, kind, cx, cy, r, a=1.0, color=BLUE, struck=False):
-    if a <= 0:
-        return
-    rgba(ctx, TINT, a)
-    ctx.arc(cx, cy, r, 0, 2 * math.pi)
-    ctx.fill()
-    glyph(ctx, kind, cx, cy, r * 0.56, color, a)
-    if struck:
-        ctx.save()
-        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-        for col, lw in ((TINT, 0.22), (RED, 0.11)):      # a thin gap, then the strike
-            rgba(ctx, col, a)
-            ctx.set_line_width(r * lw)
-            ctx.move_to(cx - r * 0.66, cy + r * 0.66)
-            ctx.line_to(cx + r * 0.66, cy - r * 0.66)
-            ctx.stroke()
-        ctx.restore()
-
-
 def family_icon(ctx, which, cx, cy, size, a=1.0, ring=None):
-    """The three members' marks, centred on (cx, cy). `ring` outlines the two round logos, for
-    grounds they would otherwise melt into."""
-    x, y = cx - size / 2, cy - size / 2
-    if which == "synthesizer":
-        shadow(ctx, x, y, size, size, size * 0.22, a * 0.8)
-        paste(ctx, "icon_synthesizer.png", x, y, size, a, radius=size * 0.22)
+    """Draw Compose (master Neurosynth layered brain) or Synthesizer (Concept A) centred on (cx, cy)."""
+    if a <= 0:
         return
-    paste(ctx, "logo_neurosynth.png" if which == "neurosynth" else "logo_compose.png", x, y, size, a)
-    if ring and a > 0:
+    if which == "synthesizer":
+        synth_icon(ctx, cx, cy, size, a, ring=ring)
+        return
+    x, y = cx - size / 2, cy - size / 2
+    paste(ctx, "logo_compose.png", x, y, size, a)
+    if ring:
         rgba(ctx, ring, a)
-        ctx.set_line_width(max(2, size * 0.03))
+        ctx.set_line_width(max(1.8, size * 0.024))
         ctx.arc(cx, cy, size / 2 - 0.5, 0, 2 * math.pi)
         ctx.stroke()
 
 
-def family_row(ctx, cy, alphas, size=88, subs=True, gap=96):
-    """Neurosynth, Neurosynth Compose and Synthesizer in a centred row on the navy band."""
-    ns, ss = size * 0.39 if subs else size * 0.43, size * 0.26
-    widths = []
-    for which, name, what in FAMILY:
-        nw = text_size(ctx, name, ns, "Roboto Medium")[0] + (74 if subs and which == "synthesizer" else 0)
-        widths.append(size * 1.27 + max(nw, text_size(ctx, what, ss, "Roboto")[0] if subs else 0))
-    x = (W - sum(widths) - gap * (len(widths) - 1)) / 2
-    for i, ((which, name, what), w) in enumerate(zip(FAMILY, widths)):
-        k = alphas[i]
-        family_icon(ctx, which, x + size / 2, cy, size, k, ring=WHITE if which == "neurosynth" else None)
-        tx = x + size * 1.27
-        if subs:
-            nw, _ = text(ctx, name, tx, cy - size * 0.47, ns, "Roboto Medium", WHITE, k)
-            text(ctx, what, tx, cy + size * 0.06, ss, "Roboto", WHITE, 0.78 * k)
-            if which == "synthesizer":
-                chip(ctx, tx + nw + 14, cy - size * 0.44, "NEW", ORANGE, k, 18, 12, 32, solid=True)
-            if i < len(widths) - 1:
-                arrow(ctx, x + w + gap * 0.28, cy, x + w + gap * 0.72, cy, WHITE, 0.45 * k, 3, 12)
-        else:
-            _, th = text_size(ctx, name, ns, "Roboto Medium")
-            text(ctx, name, tx, cy - th / 2, ns, "Roboto Medium", WHITE, k)
-        x += w + gap
+def family_band(ctx, cy, a_hdr, a_comp, a_syn, size=66):
+    """Clean sentence-case Option-1 family strip in the dark bottom band:
+    Neurosynth family  |  Neurosynth Compose (Manual)   ·   Synthesizer (Agentic)
+    """
+    hdr_lbl = "Neurosynth family"
+    hw, hh = text_size(ctx, hdr_lbl, 22, FONT_MED)
+    w_hdr = 38 + 14 + hw
+
+    ns, ss = 25, 19
+    cw1 = text_size(ctx, "Neurosynth Compose", ns, FONT_BOLD)[0]
+    cw2 = text_size(ctx, "Manual meta-analysis", ss, FONT_SANS)[0]
+    w_comp = size + 18 + max(cw1, cw2)
+
+    sw1 = text_size(ctx, "Synthesizer", ns, FONT_BOLD)[0]
+    sw2 = text_size(ctx, "Agentic meta-analysis", ss, FONT_SANS)[0]
+    w_syn = size + 18 + max(sw1, sw2)
+
+    gap1, gap2 = 60, 76
+    total = w_hdr + gap1 + w_comp + gap2 + w_syn
+    x = (W - total) / 2
+
+    if a_hdr > 0:
+        family_icon(ctx, "compose", x + 19, cy, 38, a_hdr)
+        text(ctx, hdr_lbl, x + 52, cy - hh / 2, 22, FONT_MED, WHITE, 0.78 * a_hdr)
+        vrule(ctx, x + w_hdr + gap1 / 2, cy - 26, 52, WHITE, 0.20 * a_hdr, 1.5)
+    x += w_hdr + gap1
+
+    if a_comp > 0:
+        family_icon(ctx, "compose", x + size / 2, cy, size, a_comp)
+        tx = x + size + 18
+        text(ctx, "Neurosynth Compose", tx, cy - 27, ns, FONT_BOLD, WHITE, a_comp)
+        text(ctx, "Manual meta-analysis", tx, cy + 5, ss, FONT_SANS, WHITE, 0.68 * a_comp)
+    x += w_comp + gap2
+
+    if a_syn > 0:
+        rgba(ctx, WHITE, 0.35 * a_syn)
+        ctx.arc(x - gap2 / 2, cy, 3.5, 0, 2 * math.pi)
+        ctx.fill()
+        family_icon(ctx, "synthesizer", x + size / 2, cy, size, a_syn, ring=mix(BLUE_L, WHITE, 0.25))
+        tx = x + size + 18
+        text(ctx, "Synthesizer", tx, cy - 27, ns, FONT_BOLD, WHITE, a_syn)
+        text(ctx, "Agentic meta-analysis", tx, cy + 5, ss, FONT_SANS, WHITE, 0.68 * a_syn)
 
 
 # --------------------------------------------------------------------------- #
 # 1. Title
 # --------------------------------------------------------------------------- #
 
-FAMILY = [("neurosynth", "Neurosynth", "Automated meta-analysis"),
-          ("compose", "Neurosynth Compose", "Manual meta-analysis, streamlined"),
-          ("synthesizer", "Synthesizer", "Agentic meta-analysis")]
-
-
 def s_title(ctx, t):
-    blue_page(ctx, band=250)
-    p = rise(t, 0.15, 1.0)
-    px = lerp(W + 40, 1150, p)
-    rrect(ctx, px, 150, 1200, 540, 270)
-    rgba(ctx, WHITE)
+    dark_page(ctx, band=170, progress=_PROGRESS)
+    p = rise(t, 0.12, 0.8)
+    # Compose-inspired white half-pill on the right, clean figure-ground contrast on deep navy
+    px = lerp(W + 40, 1170, p)
+    rrect(ctx, px, 145, 1160, 520, 260)
+    rgba(ctx, WHITE, 0.98)
     ctx.fill()
-    brain(ctx, "synthesizer_down_regulation_lateral", px + 150, 195, 610, rise(t, 0.5, 0.8))
-    q = rise(t, 0.35, 0.8)
-    wordmark(ctx, 120, 235 + 18 * (1 - q), 124, q)
-    r = rise(t, c("title", None, 0.5), 0.8)
-    text(ctx, "Evidence synthesis for neuroimaging,\nrun by your own agent.", 124, 420 + 12 * (1 - r), 48,
-         "Roboto Light", WHITE, r, spacing=1.18)
-    f = rise(t, c("title", "the newest"), 0.7)
-    rgba(ctx, ORANGE_L, f)
-    ctx.rectangle(124, 607, 56 * f, 4)
-    ctx.fill()
-    text(ctx, spaced("PART OF THE NEUROSYNTH FAMILY"), 200, 593, 26, "Roboto Medium", ORANGE_L, f)
-    family_row(ctx, H - 125, [rise(t, c("title", "Neurosynth family", -0.35) + i * 0.3, 0.6) for i in range(3)])
+    brain(ctx, "synthesizer_down_regulation_lateral", px + 125, 185, 595, rise(t, 0.32, 0.7))
+
+    # Left: architectural wordmark + plain subtitle + clean sentence-case family line
+    q = rise(t, 0.18, 0.7)
+    wordmark(ctx, 120, 224 + 14 * (1 - q), 118, q, WHITE, True, ring=mix(BLUE_L, WHITE, 0.25))
+    r = rise(t, c("title", "Synthesizer", 0.2), 0.7)
+    text(ctx, "Evidence synthesis for neuroimaging,\nrun by your own coding agent.", 124, 396 + 10 * (1 - r),
+         42, FONT_SANS, WHITE, 0.88 * r, spacing=1.24)
+    f = rise(t, c("title", "newest addition"), 0.6)
+    hrule(ctx, 124, 558, 44 * f, ORANGE_L, f, 3)
+    text(ctx, "Part of the Neurosynth family", 184, 544, 24, FONT_MED, WHITE, 0.75 * f)
+
+    t_fam = c("title", "Neurosynth family", -0.35)
+    family_band(ctx, H - 85, rise(t, t_fam, 0.5), rise(t, t_fam + 0.16, 0.5),
+                rise(t, t_fam + 0.32, 0.5), size=66)
 
 
 # --------------------------------------------------------------------------- #
-# 2-5. The problem
+# 2. Manual + Neurosynth Compose (editorial hairline column, no card cages)
 # --------------------------------------------------------------------------- #
-
-def mini_study(ctx, x, y, w, h, i, a, settle):
-    """One study: a brain outline with a couple of real effects (orange) among noise (grey)."""
-    if a <= 0:
-        return
-    card(ctx, x, y, w, h, a, r=10, lift=False)
-    cx, cy, rx, ry = x + w / 2, y + h / 2, w * 0.37, h * 0.35
-    ctx.save()
-    ctx.translate(cx, cy)
-    ctx.scale(rx, ry)
-    ctx.arc(0, 0, 1, 0, 2 * math.pi)
-    ctx.restore()
-    rgba(ctx, TINT, a)
-    ctx.fill_preserve()
-    rgba(ctx, mix(LINE, DIM, 0.35), a)
-    ctx.set_line_width(1.5)
-    ctx.stroke()
-    for k in range(3 + int(rnd(i, 5) * 3)):
-        ux, uy = rnd(i, 30 + k) * 1.5 - 0.75, rnd(i, 50 + k) * 1.4 - 0.7
-        if ux * ux + uy * uy < 0.72:
-            rgba(ctx, GREY, a * lerp(0.75, 0.22, settle))
-            ctx.arc(cx + ux * rx, cy + uy * ry, 4.2, 0, 2 * math.pi)
-            ctx.fill()
-    for k, (ux, uy) in enumerate(((-0.42, -0.22), (0.36, 0.24))):
-        if rnd(i, k) < 0.8:
-            jx, jy = (rnd(i, k + 10) - 0.5) * 0.24, (rnd(i, k + 20) - 0.5) * 0.24
-            rgba(ctx, ORANGE, a)
-            ctx.arc(cx + (ux + jx) * rx, cy + (uy + jy) * ry, 5.2 + 1.2 * settle, 0, 2 * math.pi)
-            ctx.fill()
-
-
-def s_why(ctx, t):
-    light_page(ctx, "THE PROBLEM")
-    heading(ctx, "No single study tells the whole story.", t)
-    cw, ch, gap, x0, y0, rows = 158, 122, 18, 120, 262, 4
-    settle = rise(t, c("why", "to see what actually"), 1.0)
-    for i in range(5 * rows):
-        a = rise(t, 0.5 + i * 0.07, 0.5)
-        mini_study(ctx, x0 + (i % 5) * (cw + gap), y0 + (i // 5) * (ch + gap), cw, ch, i, a, settle)
-    cap = rise(t, c("why", "tells the whole story"), 0.6)
-    below = y0 + rows * (ch + gap) + 16
-    text(ctx, "Each study: a small sample, a noisy result", x0, below, 31, "Roboto Light", MUTED, cap)
-    m = rise(t, c("why", "Meta-analysis combines"), 0.8)
-    arrow(ctx, 1015, 530, lerp(1015, 1130, m), 530, BLUE, m, 6, 24)
-    chip(ctx, 1210, 262, "Meta-analysis", BLUE, m, 26, 24, 54, solid=True)
-    brain(ctx, "reference_decrease_lateral", 1180, 336, 620, rise(t, c("why", "combines findings"), 0.9))
-    text(ctx, "Hundreds of studies: what holds up", 1210, below, 31, "Roboto Light", MUTED, settle)
-
-
-MANUAL_STEPS = [("search", "Search", "the literature"), ("screen", "Screen", "every paper"),
-                ("extract", "Extract", "every coordinate"), ("analyse", "Analyse", "and report")]
-
-
-def s_manual(ctx, t):
-    light_page(ctx, "THE PROBLEM")
-    heading(ctx, "By hand, it is slow.", t)
-    cw, gap = 390, 40
-    for i, (kind, title, sub) in enumerate(MANUAL_STEPS):
-        a = rise(t, c("manual", "doing one by hand", -0.4) + i * 0.3, 0.5)
-        x, y = 120 + i * (cw + gap), 260 + 14 * (1 - a)
-        card(ctx, x, y, cw, 170, a)
-        icon_disc(ctx, kind, x + 70, y + 85, 42, a)
-        text(ctx, title, x + 134, y + 44, 36, "Roboto Medium", INK, a)
-        text(ctx, sub, x + 134, y + 94, 24, "Roboto", MUTED, a)
-        if i < 3:
-            arrow(ctx, x + cw + 6, y + 85, x + cw + gap - 6, y + 85, DIM, a, 3, 11)
-    t0 = c("manual", "over a thousand", -0.2)
-    p = rise(t, t0, 0.5)
-    hours = int(round(1000 * ease(clamp((t - t0) / 1.2))))
-    text(ctx, f"{hours:,}+", W / 2, 500, 190, "Roboto Bold", BLUE, p, "center")
-    text(ctx, "hours of work, for one review", W / 2, 734, 42, "Roboto Light", INK, p, "center")
-    footer(ctx, "Systematic reviews in medicine: Allen &amp; Olkin, JAMA 1999 (mean 1,139 hours).", p)
-
-
-COMPOSE_POINTS = ["Search 82,000+ studies whose coordinates are already extracted",
-                  "Curate, annotate and analyse, step by step",
-                  "Free, open, and in your browser"]
-
 
 def s_compose(ctx, t):
-    light_page(ctx, "THE PROBLEM")
-    heading(ctx, "Neurosynth Compose makes manual reviews manageable.", t)
-    a = rise(t, 0.4, 0.6)
-    paste(ctx, "logo_compose.png", 120, 258, 68, a)
-    text(ctx, "neurosynth compose", 206, 266, 42, "Roboto Light", INK, a)
-    y = 372
-    for i, label in enumerate(COMPOSE_POINTS):
-        k = rise(t, c("compose", "to make manual reviews", -0.3) + i * 0.5, 0.5)
-        badge(ctx, 142, y + 20, 19, GREEN, k)
-        _, th = text(ctx, label, 182, y, 31, "Roboto", INK, k, width=600)
-        y += th + 30
-    v = rise(t, c("compose", "though running one"), 0.6)
-    card(ctx, 120, 668 + 12 * (1 - v), 700, 150, v)
-    rgba(ctx, ORANGE, v)
-    rrect(ctx, 120, 668 + 12 * (1 - v), 10, 150, 5)
-    ctx.fill()
-    text(ctx, "Still a big commitment", 160, 692 + 12 * (1 - v), 36, "Roboto Medium", INK, v)
-    text(ctx, "You screen and annotate every study yourself.", 160, 746 + 12 * (1 - v), 27, "Roboto", MUTED, v)
-    b = rise(t, 0.5, 0.8)
-    browser(ctx, "site_compose_home.png", 900, 250 + 16 * (1 - b), 900, "compose.neurosynth.org", b,
+    light_page(ctx, progress=_PROGRESS)
+    heading(ctx, "Manual meta-analysis is rigorous, but slow.", t)
+
+    lx, lw = 120, 690
+
+    # Block 1: 1,000+ hours (pure typography, no box)
+    t0 = c("compose", "over a thousand hours", -0.2)
+    p = rise(t, t0, 0.5)
+    hours = int(round(1000 * ease(clamp((t - t0) / 1.0))))
+    text(ctx, f"{hours:,}+ hours", lx, 180 + 8 * (1 - p), 62, FONT_BOLD, CERULEAN, p)
+    text(ctx, "Typical effort to search, screen, extract, and code a manual review.",
+         lx, 260 + 8 * (1 - p), 24, FONT_SANS, MUTED, p, width=lw, spacing=1.25)
+
+    # Hairline divider
+    a = rise(t, c("compose", "Neurosynth Compose", -0.25), 0.55)
+    hrule(ctx, lx, 356, lw, LINE, a)
+
+    # Block 2: Neurosynth Compose
+    family_icon(ctx, "compose", lx + 30, 424 + 8 * (1 - a), 60, a, ring=LINE)
+    text(ctx, "Neurosynth Compose", lx + 78, 396 + 8 * (1 - a), 32, FONT_BOLD, INK, a)
+    text(ctx, "Streamlined interface for manual meta-analysis", lx + 78, 438 + 8 * (1 - a), 22, FONT_SANS, MUTED, a)
+    pts = [
+        "82,000+ pre-extracted neuroimaging studies",
+        "Curate, annotate, and analyse in your browser",
+        "Free and open source",
+    ]
+    for i, lbl in enumerate(pts):
+        k = a * rise(t, c("compose", "Neurosynth Compose") + 0.30 + i * 0.25, 0.4)
+        yy = 498 + i * 44
+        check(ctx, lx + 12, yy + 14, 16, GREEN, k, 3.2)
+        text(ctx, lbl, lx + 38, yy, 24, FONT_SANS, INK, k)
+
+    # Hairline divider + takeaway
+    v = rise(t, c("compose", "still a big commitment", -0.35), 0.5)
+    hrule(ctx, lx, 668, lw, LINE, v)
+    text(ctx, "Still a big commitment", lx, 700 + 8 * (1 - v), 28, FONT_BOLD, ORANGE, v)
+    text(ctx, "Screening and coding hundreds of papers yourself still takes months of dedicated work.",
+         lx, 744 + 8 * (1 - v), 24, FONT_SANS, MUTED, v, width=lw, spacing=1.25)
+
+    # Right: real Compose site (only elevated element)
+    b = rise(t, c("compose", "Neurosynth Compose", -0.35), 0.7)
+    browser(ctx, "site_compose_home.png", 870, 184 + 12 * (1 - b), 930, "compose.neurosynth.org", b,
             crop=(72, 0, 2736, 1630))
 
 
-AUTO_POINTS = [("Matches papers by keyword", "but it matches"),
-               ("Pools every result they report", "and pools")]
+# --------------------------------------------------------------------------- #
+# 3. Original Automated Neurosynth (hairline list, no stacked card boxes)
+# --------------------------------------------------------------------------- #
+
+AUTO_DOWNSIDES = [
+    ("Keyword matching pulls in irrelevant papers",
+     "No custom inclusion or exclusion criteria for tasks, methods, or populations.",
+     "keyword matching"),
+    ("Pooling every result mixes unrelated contrasts",
+     "Up-regulation, down-regulation, connectivity, and control maps are combined into one.",
+     "pooling every result"),
+]
 
 
 def s_auto(ctx, t):
-    light_page(ctx, "THE PROBLEM")
-    heading(ctx, "Automated meta-analysis is instant, but blunt.", t)
-    b = rise(t, c("auto", "the original Neurosynth", -0.9), 0.8)
-    browser(ctx, "site_neurosynth_term.png", 120, 250 + 16 * (1 - b), 800, "neurosynth.org", b,
+    light_page(ctx, progress=_PROGRESS)
+    heading(ctx, "Automated meta-analysis is instant, but noisy.", t)
+
+    b = rise(t, c("auto", "original Neurosynth", -0.3), 0.7)
+    browser(ctx, "site_neurosynth_term.png", 120, 184 + 12 * (1 - b), 780, "neurosynth.org", b,
             crop=(260, 116, 1760, 1400))
-    paste(ctx, "logo_neurosynth.png", 1010, 262, 76, b)
-    text(ctx, "Neurosynth", 1106, 262, 42, "Roboto Medium", INK, b)
-    text(ctx, "Automated meta-analysis  ·  Yarkoni et al., 2011", 1106, 314, 24, "Roboto", MUTED, b)
-    g = rise(t, c("auto", "gives you an automated map"), 0.5)
-    card(ctx, 1010, 392, 790, 96, g)
-    badge(ctx, 1062, 440, 21, GREEN, g)
-    text(ctx, "A map for any term, in seconds", 1104, 420, 32, "Roboto", INK, g)
-    for i, (label, phrase) in enumerate(AUTO_POINTS):
-        k = rise(t, c("auto", phrase), 0.5)
-        y = 540 + i * 128 + 12 * (1 - k)
-        card(ctx, 1010, y, 790, 96, k)
-        badge(ctx, 1062, y + 48, 21, RED, k, "cross")
-        text(ctx, esc(label), 1104, y + 28, 32, "Roboto", INK, k)
-    footer(ctx, "neurosynth.org, the term “emotion regulation”, captured 10 December 2026.", b)
+
+    x, rw = 964, 836
+    text(ctx, "Neurosynth", x, 190, 36, FONT_BOLD, INK, b)
+    text(ctx, "Original automated platform  ·  Yarkoni et al., 2011", x, 240, 22, FONT_SANS, MUTED, b)
+
+    # Upside
+    g = rise(t, c("auto", "a map in seconds", -0.2), 0.45)
+    hrule(ctx, x, 300, rw, LINE, g)
+    check(ctx, x + 14, 344 + 6 * (1 - g), 20, GREEN, g, 3.8)
+    text(ctx, "A map for any term, in seconds", x + 46, 326 + 6 * (1 - g), 28, FONT_MED, INK, g)
+
+    # Two clear downsides separated by 1 px hairlines
+    for i, (title, sub, phrase) in enumerate(AUTO_DOWNSIDES):
+        k = rise(t, c("auto", phrase, -0.15), 0.5)
+        y = 414 + i * 184
+        hrule(ctx, x, y, rw, LINE, k)
+        cross(ctx, x + 14, y + 48 + 6 * (1 - k), 19, RED, k, 3.8)
+        text(ctx, title, x + 46, y + 30 + 6 * (1 - k), 28, FONT_BOLD, INK, k, width=rw - 46)
+        text(ctx, sub, x + 46, y + 76 + 6 * (1 - k), 23, FONT_SANS, MUTED, k, width=rw - 46, spacing=1.22)
 
 
 # --------------------------------------------------------------------------- #
-# 6. Introducing
+# 4. Pivot: Introducing Synthesizer (clean scientific quadrant figure)
 # --------------------------------------------------------------------------- #
 
 def s_intro(ctx, t):
-    blue_page(ctx)
-    k = rise(t, 0.2, 0.6)
-    text(ctx, spaced("INTRODUCING"), 124, 300, 28, "Roboto Medium", ORANGE_L, k)
-    p = rise(t, c("intro", "Synthesizer", -0.25), 0.8)
-    text(ctx, "Synthesizer", 116, 338 + 18 * (1 - p), 160, "Roboto Medium", WHITE, p)
-    q = rise(t, c("intro", "an agentic"), 0.7)
-    text(ctx, "An agentic workflow for systematic\nneuroimaging meta-analysis.", 124, 560 + 12 * (1 - q), 52,
-         "Roboto Light", WHITE, q, spacing=1.18)
-    # Where it sits: rigor against speed.
-    a = rise(t, 0.3, 0.8)
-    x, y, w, h = 1040, 190, 760, 680
-    shadow(ctx, x, y, w, h, 26, a, 2)
-    rrect(ctx, x, y, w, h, 26)
+    dark_page(ctx, progress=_PROGRESS)
+    p = rise(t, c("intro", "Synthesizer", -0.25), 0.7)
+    wordmark(ctx, 120, 286 + 14 * (1 - p), 114, p, WHITE, True, ring=mix(BLUE_L, WHITE, 0.25))
+    q = rise(t, c("intro", "agentic"), 0.6)
+    text(ctx, "An agentic workflow for systematic\nneuroimaging meta-analysis.", 124, 456 + 10 * (1 - q),
+         40, FONT_SANS, WHITE, 0.88 * q, spacing=1.24)
+
+    # Right: crisp white scientific quadrant plot (no pulsing radar rings, no grey capsule pill)
+    a = rise(t, 0.2, 0.65)
+    x, y, w, h = 1040, 165, 760, 720
+    rrect(ctx, x, y, w, h, 16)
     rgba(ctx, WHITE, a)
     ctx.fill()
-    ox, oy, ex, ey = x + 96, y + h - 100, x + w - 56, y + 64
-    arrow(ctx, ox, oy, ex, oy, DIM, a, 3, 14)
-    arrow(ctx, ox, oy, ox, ey, DIM, a, 3, 14)
-    text(ctx, "Speed", ex - 6, oy + 18, 26, "Roboto Medium", MUTED, a, "right")
+    ox, oy, ex, ey = x + 98, y + h - 98, x + w - 58, y + 66
+    # Quiet dashed quadrant midpoint guides
     ctx.save()
-    ctx.translate(ox - 52, ey + 6)
-    ctx.rotate(-math.pi / 2)
-    text(ctx, "Rigor", 0, 0, 26, "Roboto Medium", MUTED, a, "right")
+    rgba(ctx, LINE, 0.85 * a)
+    ctx.set_line_width(1.5)
+    ctx.set_dash([6, 6])
+    mx, my = (ox + ex) / 2, (oy + ey) / 2
+    ctx.move_to(mx, ey + 10)
+    ctx.line_to(mx, oy)
+    ctx.move_to(ox, my)
+    ctx.line_to(ex - 10, my)
+    ctx.stroke()
     ctx.restore()
-    for which, name, what, cx, cy, t0 in (
-            ("compose", "Neurosynth Compose", "manual: rigorous, slow", ox + 150, ey + 110, 0.7),
-            ("neurosynth", "Neurosynth", "automated: instant, blunt", ex - 150, oy - 150, 1.1)):
-        k = rise(t, t0, 0.6)
-        family_icon(ctx, which, cx, cy, 78, k, ring=LINE if which == "compose" else None)
-        text(ctx, name, cx, cy + 50, 26, "Roboto Medium", INK, k, "center")
-        text(ctx, what, cx, cy + 84, 21, "Roboto", MUTED, k, "center")
+
+    arrow(ctx, ox, oy, ex, oy, MUTED, a, 2.5, 12)
+    arrow(ctx, ox, oy, ox, ey, MUTED, a, 2.5, 12)
+    text(ctx, "Speed", ex - 4, oy + 18, 23, FONT_MED, MUTED, a, "right")
+    ctx.save()
+    ctx.translate(ox - 48, ey + 6)
+    ctx.rotate(-math.pi / 2)
+    text(ctx, "Rigor", 0, 0, 23, FONT_MED, MUTED, a, "right")
+    ctx.restore()
+
+    # Compose (top-left)
+    kc = rise(t, 0.5, 0.5)
+    cx, cy = ox + 150, ey + 130
+    family_icon(ctx, "compose", cx, cy, 74, kc, ring=LINE)
+    text(ctx, "Neurosynth Compose", cx, cy + 48, 22, FONT_BOLD, INK, kc, "center")
+    text(ctx, "Manual · rigorous, slow", cx, cy + 78, 19, FONT_SANS, MUTED, kc, "center")
+
+    # Original Neurosynth (bottom-right: clean data point, not a pill button)
+    kn = rise(t, 0.8, 0.5)
+    nx, ny = ex - 150, oy - 140
+    rgba(ctx, GREY, kn)
+    ctx.arc(nx, ny, 11, 0, 2 * math.pi)
+    ctx.fill()
+    text(ctx, "Neurosynth", nx, ny + 24, 22, FONT_BOLD, INK, kn, "center")
+    text(ctx, "2011 · instant, noisy", nx, ny + 54, 19, FONT_SANS, MUTED, kn, "center")
+
+    # Synthesizer (top-right: crisp Concept A mark, clean arrival)
     s0 = c("intro", "Synthesizer")
-    s = rise(t, s0, 0.7)
-    cx, cy = ex - 150, ey + 110
-    for j in range(2):
-        ph = ((t - s0) * 0.55 + j * 0.5) % 1
-        if t > s0:
-            rgba(ctx, BLUE, 0.28 * (1 - ph) * s)
-            ctx.set_line_width(3)
-            ctx.arc(cx, cy, 58 + 46 * ph, 0, 2 * math.pi)
-            ctx.stroke()
-    family_icon(ctx, "synthesizer", cx, cy, 96 * (0.7 + 0.3 * s), s)
-    text(ctx, "Synthesizer", cx, cy + 62, 30, "Roboto Bold", BLUE, s, "center")
-    text(ctx, "agentic: rigorous, at scale", cx, cy + 100, 21, "Roboto", MUTED, s, "center")
+    s = rise(t, s0, 0.65)
+    sx, sy = ex - 150, ey + 130
+    family_icon(ctx, "synthesizer", sx, sy, 88 * (0.8 + 0.2 * s), s)
+    text(ctx, "Synthesizer", sx, sy + 56, 25, FONT_BOLD, CERULEAN, s, "center")
+    text(ctx, "Agentic · rigorous, at scale", sx, sy + 88, 19, FONT_SANS, MUTED, s, "center")
 
 
 # --------------------------------------------------------------------------- #
-# 7. In your own agent
+# 5. Runs inside your coding agent (editorial columns, no 3-card SaaS grid)
 # --------------------------------------------------------------------------- #
 
-AGENTS = [("Claude", "Claude"), ("Codex", "Codex"), ("Gemini", "Gemini"), ("Cursor", "and others"),
-          ("Antigravity", "and others")]
-AGENT_CARDS = [("doc", False, "Agents do the reading",
-                "AI agents screen every paper and judge every analysis against your criteria.", None),
-               ("key", True, "No API keys", "Nothing to configure, and no separate bill.", "separate API keys"),
-               ("plan", True, "No new subscription", "The judges run on the plan you already have.",
-                "a new subscription")]
+AGENTS = [("Claude", "Claude"), ("Codex", "Codex"), ("Gemini", "Gemini"),
+          ("Cursor", "and others"), ("Antigravity", "and others")]
+AGENT_COLS = [
+    ("AI agents screen the literature",
+     "Agents read papers and evaluate individual contrasts directly against your protocol.",
+     "AI agents"),
+    ("No API keys",
+     "Nothing extra to configure, no keys to manage, and no separate per-token billing.",
+     "no API keys"),
+    ("No new subscription",
+     "Runs inside the coding-agent subscription you already use for research or code.",
+     "new subscription"),
+]
 
 
 def s_agent(ctx, t):
-    light_page(ctx, "HOW IT WORKS")
-    heading(ctx, "It runs in the coding agent you already use.", t)
-    lab = rise(t, c("agent", "right inside"), 0.5)
-    text(ctx, "Works in", 120, 268, 28, "Roboto", MUTED, lab)
-    x = 262
+    light_page(ctx, progress=_PROGRESS)
+    heading(ctx, "It runs inside the coding agent you already use.", t)
+
+    # Plain typographic agent list (zero capsule chips)
+    lab = rise(t, c("agent", "coding agent", -0.2), 0.45)
+    text(ctx, "Compatible with", 120, 178, 23, FONT_SANS, MUTED, lab)
+    x = 320
     for i, (name, phrase) in enumerate(AGENTS):
-        k = rise(t, c("agent", phrase) + (0.25 if name == "Antigravity" else 0), 0.45)
-        x += chip(ctx, x, 252 + 10 * (1 - k), name, BLUE, k, 30, 30, 64) + 20
-    cw, gap = 530, 45
-    for i, (kind, struck, title, body, phrase) in enumerate(AGENT_CARDS):
-        k = rise(t, c("agent", phrase, -0.2 if i == 0 else 0), 0.6)
-        cx, cy = 120 + i * (cw + gap), 410 + 16 * (1 - k)
-        card(ctx, cx, cy, cw, 396, k)
-        icon_disc(ctx, kind, cx + 96, cy + 100, 58, k, struck=struck)
-        text(ctx, title, cx + 40, cy + 178, 40, "Roboto Medium", INK, k)
-        text(ctx, body, cx + 40, cy + 244, 27, "Roboto", MUTED, k, width=cw - 80, spacing=1.12)
-    footer(ctx, "Needs a coding agent that can launch subagents or headless sessions, not plain chat. Larger "
-                "reviews usually need a paid plan.", rise(t, c("agent", "separate API keys"), 0.6))
+        k = rise(t, c("agent", phrase) + (0.20 if name == "Antigravity" else 0), 0.4)
+        if i > 0:
+            text(ctx, "·", x, 176, 26, FONT_MED, DIM, k)
+            x += 30
+        w, _ = text(ctx, name, x, 176, 26, FONT_BOLD, CERULEAN, k)
+        x += w + 22
+
+    # Crisp horizontal rule + 3 open editorial columns separated by 1 px vertical hairlines
+    hrule(ctx, 120, 264, 1680, LINE, rise(t, 0.3, 0.5))
+    cw, gap = 520, 60
+    for i, (title, body, phrase) in enumerate(AGENT_COLS):
+        k = rise(t, c("agent", phrase, -0.15), 0.5)
+        cx = 120 + i * (cw + gap)
+        if i > 0:
+            vrule(ctx, cx - gap / 2, 316, 360, LINE, k)
+        hrule(ctx, cx, 326, 42 * k, BLUE if i == 0 else ORANGE, k, 3)
+        text(ctx, title, cx, 358 + 10 * (1 - k), 34, FONT_BOLD, INK, k, width=cw - 20, spacing=1.15)
+        text(ctx, body, cx, 464 + 10 * (1 - k), 25, FONT_SANS, MUTED, k, width=cw - 20, spacing=1.32)
 
 
 # --------------------------------------------------------------------------- #
-# 8, 10. A review, step by step
+# 6. Continuous 5-step Walkthrough (Describe -> Plan -> Register -> Pilot -> Run)
 # --------------------------------------------------------------------------- #
 
 RAIL = ["Describe", "Plan", "Register", "Pilot", "Run"]
-WALK = [("Describe your meta-analysis", "In plain language, in the agent you already use."),
-        ("Plan it together", "A few questions: where to search, who to include, which meta-analyses to run."),
-        ("Register the protocol", "Numbered criteria, locked before any paper is judged."),
-        ("Pilot, then review", "A small random sample. Agree or disagree with each decision, then refine "
-                               "the rules."),
-        ("Run the full review", "Screening, analysis selection and maps. Every decision stays open to "
-                                "inspection.")]
-PX, PY, PW, PH = 800, 310, 1000, 660
+WALK = [
+    ("Describe your review", "Start in plain language inside your coding agent."),
+    ("Plan it together", "Choose where to search, which populations to include, and which meta-analyses to run."),
+    ("Register the protocol", "Numbered criteria locked in before any paper is screened."),
+    ("Pilot and refine", "Test the criteria on a small random sample, inspect each call beside its evidence, and amend as needed."),
+    ("Run the full review", "Screen the literature, select matching contrasts or analyses, and build your consensus maps."),
+]
+PX, PY, PW, PH = 790, 246, 1010, 700
 PROMPT = "I want to run a meta-analysis on emotion regulation"
-QUESTIONS = [("Where should the studies come from?", "NeuroStore", "where to search"),
-             ("Which populations should be included?", "Healthy and clinical", "which populations"),
-             ("Which meta-analyses should it produce?", "Down-regulation · Up-regulation · Maintain",
-              "which meta-analyses")]
-CRITERIA = [("Meta-analyses", "", "down_regulation · up_regulation · maintain"),
-            ("Inclusion", "I1–I4", "Human task fMRI · instructed regulation or maintain · whole-brain "
-                                  "coordinates"),
-            ("Exclusion", "E1–E4", "ROI-only results · reviews · empathy tasks · non-fMRI modalities")]
-FUNNEL = [("studies found in NeuroStore", 1847), ("passed abstract screening", 628), ("studies included", 153)]
+QUESTIONS = [
+    ("Where should the studies come from?", "NeuroStore", "where to search"),
+    ("Which populations should be included?", "Healthy and clinical", "which populations"),
+    ("Which meta-analyses should it produce?", "Down-regulation · Up-regulation · Maintain", "which meta-analyses"),
+]
+CRITERIA = [
+    ("Meta-analyses", "", "down_regulation · up_regulation · maintain"),
+    ("Inclusion", "I1–I4", "Human task fMRI · instructed regulation or maintain · whole-brain peaks"),
+    ("Exclusion", "E1–E4", "ROI-only results · reviews · empathy tasks · non-fMRI modalities"),
+]
+FUNNEL = [
+    ("studies found in NeuroStore", 1847),
+    ("passed abstract screening", 628),
+    ("studies included", 153),
+]
 
 
 def rail(ctx, t, active, t_on):
-    """The five steps along the top. Step `active` is current; t_on is when it became so."""
-    x0, x1, y = 330, 1590, 178
+    x0, x1, y = 260, 1520, 120
     xs = [lerp(x0, x1, i / (len(RAIL) - 1)) for i in range(len(RAIL))]
     rgba(ctx, LINE)
-    ctx.set_line_width(4)
+    ctx.set_line_width(3)
     ctx.move_to(x0, y)
     ctx.line_to(x1, y)
     ctx.stroke()
-    k = rise(t, t_on, 0.6)
+    k = rise(t, t_on, 0.5)
     reach = xs[active] if active == 0 else lerp(xs[active - 1], xs[active], k)
     rgba(ctx, BLUE)
     ctx.move_to(x0, y)
@@ -480,604 +392,445 @@ def rail(ctx, t, active, t_on):
     ctx.stroke()
     for i, name in enumerate(RAIL):
         done, cur = i < active, i == active
-        r = 26 + (5 * k if cur else 0)
+        r = 22 + (3 * k if cur else 0)
         ctx.arc(xs[i], y, r, 0, 2 * math.pi)
-        rgba(ctx, BLUE if done or cur else WHITE)
+        rgba(ctx, BLUE if done or cur else PAPER)
         ctx.fill_preserve()
         rgba(ctx, BLUE if done or cur else LINE)
-        ctx.set_line_width(3)
+        ctx.set_line_width(2.5)
         ctx.stroke()
         if done:
-            check(ctx, xs[i], y + 1, 22, WHITE, 1, 4.5)
+            check(ctx, xs[i], y + 1, 18, WHITE, 1, 3.8)
         else:
-            text(ctx, str(i + 1), xs[i], y - 17, 28, "Roboto Medium", WHITE if cur else DIM, 1, "center")
-        text(ctx, name, xs[i], y + 42, 25, "Roboto Medium", INK if done or cur else DIM, 1, "center")
+            text(ctx, str(i + 1), xs[i], y - 15, 22, FONT_BOLD, WHITE if cur else DIM, 1, "center")
+        text(ctx, name, xs[i], y + 34, 21, FONT_BOLD if cur else FONT_MED, INK if done or cur else DIM,
+             1, "center")
 
 
-def walk_text(ctx, i, a, extra=None):
+def walk_text(ctx, i, a):
     title, body = WALK[i]
-    _, th = text(ctx, title, 120, 360 + 14 * (1 - a), 46, "Roboto Medium", INK, a, width=650, spacing=1.08)
-    _, bh = text(ctx, body, 120, 360 + th + 28, 30, "Roboto Light", MUTED, a, width=590, spacing=1.2)
-    return 360 + th + 28 + bh
+    _, th = text(ctx, tight(title, -800), 120, 290 + 10 * (1 - a), 46, FONT_SERIF, INK, a, width=610, spacing=1.08)
+    _, bh = text(ctx, body, 120, 290 + th + 24, 26, FONT_SANS, MUTED, a, width=590, spacing=1.28)
+    return 290 + th + 24 + bh
 
 
 def chat_window(ctx, a):
-    card(ctx, PX, PY, PW, PH, a, r=16)
-    rgba(ctx, rgb("#f1f5f9"), a)
-    rrect(ctx, PX + 1, PY + 1, PW - 2, 56, 15)
+    card(ctx, PX, PY, PW, PH, a, r=12, lift=True)
+    rgba(ctx, rgb("#eef3f8"), a)
+    rrect(ctx, PX + 1, PY + 1, PW - 2, 46, 11)
     ctx.fill()
-    ctx.rectangle(PX + 1, PY + 30, PW - 2, 28)
+    ctx.rectangle(PX + 1, PY + 24, PW - 2, 24)
     ctx.fill()
     for i in range(3):
-        rgba(ctx, LINE, a)
-        ctx.arc(PX + 30 + i * 24, PY + 29, 7, 0, 2 * math.pi)
+        rgba(ctx, DIM, 0.42 * a)
+        ctx.arc(PX + 24 + i * 19, PY + 23, 5.5, 0, 2 * math.pi)
         ctx.fill()
-    text(ctx, "Your coding agent", PX + PW / 2, PY + 15, 21, "Roboto Medium", MUTED, a, "center")
-    text(ctx, "./emotion_regulation", PX + PW - 28, PY + 16, 19, "Roboto Mono", DIM, a, "right")
+    text(ctx, "Your coding agent", PX + PW / 2, PY + 12, 18, FONT_MED, MUTED, a, "center")
+    text(ctx, "./emotion_regulation", PX + PW - 24, PY + 13, 17, FONT_MONO, DIM, a, "right")
 
 
 def chat_input(ctx, s, a, live=True):
-    x, y, w, h = PX + 28, PY + PH - 92, PW - 56, 64
-    rrect(ctx, x, y, w, h, 14)
+    x, y, w, h = PX + 28, PY + PH - 86, PW - 56, 60
+    rrect(ctx, x, y, w, h, 10)
     rgba(ctx, WHITE, a)
     ctx.fill_preserve()
     rgba(ctx, BLUE if live else LINE, a)
-    ctx.set_line_width(2)
+    ctx.set_line_width(1.8)
     ctx.stroke()
-    text(ctx, esc(s) if s else "Describe a review…", x + 24, y + 17, 25, "Roboto", INK if s else DIM, a)
+    text(ctx, esc(s) if s else "Describe a review…", x + 20, y + 16, 23, FONT_SANS, INK if s else DIM, a)
     rgba(ctx, BLUE, a)
-    rrect(ctx, x + w - 54, y + 10, 44, 44, 10)
+    rrect(ctx, x + w - 50, y + 8, 42, 42, 8)
     ctx.fill()
-    arrow(ctx, x + w - 32, y + 44, x + w - 32, y + 22, WHITE, a, 3, 10)
+    arrow(ctx, x + w - 29, y + 40, x + w - 29, y + 20, WHITE, a, 2.8, 9)
 
 
-def bubble(ctx, s, y, a, size=25):
-    """A message from the user, right-aligned. Returns its height."""
-    w, h = text_size(ctx, esc(s), size, "Roboto", PW - 220)
-    x = PX + PW - 40 - w - 44
-    rrect(ctx, x, y, w + 44, h + 28, 16)
+def bubble(ctx, s, y, a, size=23):
+    w, h = text_size(ctx, esc(s), size, FONT_SANS, PW - 220)
+    x = PX + PW - 38 - w - 40
+    rrect(ctx, x, y, w + 40, h + 24, 12)
     rgba(ctx, TINT, a)
     ctx.fill()
-    text(ctx, esc(s), x + 22, y + 14, size, "Roboto", INK, a, width=PW - 220)
-    return h + 28
+    text(ctx, esc(s), x + 20, y + 12, size, FONT_SANS, INK, a, width=PW - 220)
+    return h + 24
 
 
-def s_walk1(ctx, t):
-    light_page(ctx, "HOW IT WORKS")
-    starts = [0.0, c("plan", None, -0.3), c("protocol", None, -0.3), c("pilot", None, -0.3)]
+def s_walk(ctx, t):
+    light_page(ctx, progress=_PROGRESS)
+    starts = [0.0, c("plan", None, -0.25), c("protocol", None, -0.25),
+              c("pilot", None, -0.25), c("run", None, -0.25)]
     active = max(i for i, s in enumerate(starts) if t >= s)
     rail(ctx, t, active, starts[active])
     nxt = starts[active + 1] if active + 1 < len(starts) else 1e9
-    a = min(rise(t, starts[active] + 0.05, 0.45), fall(t, nxt - 0.3, 0.3))
-    walk_text(ctx, active, a)
+    a = min(rise(t, starts[active] + 0.04, 0.35), fall(t, nxt - 0.25, 0.25))
+    yb = walk_text(ctx, active, a)
+
     if active < 3:
-        chat_window(ctx, 1.0 if active else rise(t, 0.2, 0.6))
-    top = PY + 84
-    send = c("plan", None, -0.55)
+        chat_window(ctx, 1.0 if active else rise(t, 0.15, 0.45))
+    top = PY + 72
+    send = c("plan", None, -0.45)
+
     if active == 0:
-        s = typed(PROMPT, t, c("chat", "you just describe"), 24)
+        s = typed(PROMPT, t, c("chat", "describe"), 30)
         done = t >= send
-        chat_input(ctx, "" if done else s + (caret(t) if t > c("chat", "you just describe") else ""), rise(t, 0.2, 0.6),
-                   not done)
+        chat_input(ctx, "" if done else s + (caret(t) if t > c("chat", "describe") else ""),
+                   rise(t, 0.15, 0.45), not done)
         if done:
-            bubble(ctx, PROMPT, top + 10 * (1 - rise(t, send, 0.3)), rise(t, send, 0.3))
+            bubble(ctx, PROMPT, top + 10 * (1 - rise(t, send, 0.25)), rise(t, send, 0.25))
+
     elif active == 1:
         bh = bubble(ctx, PROMPT, top, 1.0)
         chat_input(ctx, "", 1.0, False)
         y = top + bh + 22
-        k0 = rise(t, starts[1] + 0.2, 0.5)
-        text(ctx, "I'll set up the review in <span font_family='Roboto Mono'>./emotion_regulation</span>. "
-                  "A few questions first:", PX + 40, y, 25, "Roboto", INK, a * k0)
-        y += 54
+        k0 = rise(t, starts[1] + 0.12, 0.4)
+        text(ctx, "I'll set up <span font_family='Roboto Mono'>./emotion_regulation</span>. A few questions first:",
+             PX + 38, y, 22, FONT_SANS, INK, a * k0)
+        y += 52
         for i, (q, ans, phrase) in enumerate(QUESTIONS):
-            k = a * rise(t, c("plan", phrase, -0.15), 0.45)
-            rgba(ctx, BLUE, k)
-            ctx.arc(PX + 58, y + 19, 17, 0, 2 * math.pi)
-            ctx.fill()
-            text(ctx, str(i + 1), PX + 58, y + 5, 22, "Roboto Medium", WHITE, k, "center")
-            text(ctx, q, PX + 92, y + 3, 27, "Roboto Medium", INK, k)
-            chip(ctx, PX + 92, y + 46, ans, BLUE, a * rise(t, c("plan", phrase, 0.45), 0.4), 23, 20, 46)
-            y += 104
+            k = a * rise(t, c("plan", phrase, -0.15), 0.4)
+            text(ctx, f"{i + 1}.", PX + 40, y + 2, 23, FONT_BOLD, BLUE, k)
+            text(ctx, q, PX + 76, y + 2, 24, FONT_MED, INK, k)
+            ka = a * rise(t, c("plan", phrase, 0.35), 0.35)
+            text(ctx, f"→  {ans}", PX + 76, y + 40, 22, FONT_BOLD, CERULEAN, ka)
+            y += 102
+
     elif active == 2:
         chat_input(ctx, "", 1.0, False)
-        k0 = a * rise(t, starts[2] + 0.2, 0.5)
-        x, y, w = PX + 40, top, PW - 80
-        rrect(ctx, x, y, w, 262, 12)
-        rgba(ctx, rgb("#f7fafc"), k0)
-        ctx.fill_preserve()
-        rgba(ctx, LINE, k0)
-        ctx.set_line_width(1.5)
-        ctx.stroke()
-        rgba(ctx, BLUE, k0)
-        rrect(ctx, x, y, 7, 262, 3)
-        ctx.fill()
+        k0 = a * rise(t, starts[2] + 0.12, 0.4)
+        x, y, w = PX + 38, top, PW - 76
+        card(ctx, x, y, w, 274, k0, r=8, fill=rgb("#f6f9fc"), border=LINE, lift=False)
         for i, (name, code, body) in enumerate(CRITERIA):
-            ry = y + 22 + i * 80
-            text(ctx, name, x + 32, ry, 24, "Roboto Medium", INK, k0)
+            ry = y + 22 + i * 86
+            if i > 0:
+                hrule(ctx, x + 24, ry - 14, w - 48, LINE, k0, 1.0)
+            text(ctx, name, x + 26, ry, 22, FONT_BOLD, INK, k0)
             if code:
-                chip(ctx, x + 32, ry + 34, code, MUTED, k0, 18, 10, 30, font="Roboto Mono")
-            text(ctx, body, x + 210, ry, 23, "Roboto Mono" if not code else "Roboto", MUTED if code else BLUE,
-                 k0, width=w - 240, spacing=1.1)
-        ok = c("protocol", "Once you confirm")
-        bubble(ctx, "Looks good. Register it.", y + 280 + 10 * (1 - rise(t, ok, 0.3)), a * rise(t, ok, 0.3))
-        r = a * rise(t, c("protocol", "registered"), 0.5)
-        by = y + 360
-        rrect(ctx, x, by, w, 86, 14)
-        rgba(ctx, GREEN, 0.10 * r)
-        ctx.fill_preserve()
-        rgba(ctx, GREEN, r)
-        ctx.set_line_width(2)
-        ctx.stroke()
-        lock(ctx, x + 52, by + 40, 46, GREEN, r)
-        text(ctx, "Protocol v1 registered", x + 96, by + 14, 30, "Roboto Medium", GREEN, r)
-        text(ctx, "The agent can no longer change the rules on its own.", x + 96, by + 52, 21, "Roboto", MUTED, r)
-    else:
-        b = a * rise(t, starts[3] + 0.1, 0.6)
+                text(ctx, code, x + 26, ry + 30, 18, FONT_MONO, MUTED, k0)
+            text(ctx, body, x + 206, ry, 22, FONT_MONO if not code else FONT_SANS,
+                 MUTED if code else CERULEAN, k0, width=w - 232, spacing=1.18)
+        ok = c("protocol", "locked into", -0.3)
+        bubble(ctx, "Looks good. Register it.", y + 296 + 10 * (1 - rise(t, ok, 0.3)), a * rise(t, ok, 0.3))
+        r = a * rise(t, c("protocol", "registered protocol"), 0.4)
+        by = y + 372
+        card(ctx, x, by, w, 84, r, r=8, fill=rgb("#edf7f1"), border=GREEN, lift=False)
+        lock(ctx, x + 46, by + 40, 40, GREEN, r)
+        text(ctx, "Protocol v1 registered", x + 88, by + 13, 27, FONT_BOLD, GREEN, r)
+        text(ctx, "Locked before any paper is screened.", x + 88, by + 48, 20, FONT_SANS, MUTED, r)
+
+    elif active == 3:
+        # Left: clean editorial stat + amendment line (zero card box, zero orange pill)
+        tag = a * rise(t, c("pilot", "forty studies", -0.25), 0.45)
+        hrule(ctx, 120, yb + 36, 560, LINE, tag)
+        text(ctx, "Pilot: ~40 studies", 120, yb + 62, 34, FONT_BOLD, CERULEAN, tag)
+        text(ctx, "40 abstracts · 8 full study records sampled", 120, yb + 110, 22, FONT_SANS, MUTED, tag)
+
+        amd = a * rise(t, c("pilot", "amend the protocol", -0.2), 0.45)
+        hrule(ctx, 120, yb + 168, 560, LINE, amd)
+        text(ctx, "Rule edits are logged as versioned amendments (v1 → v2).",
+             120, yb + 190, 22, FONT_MED, ORANGE, amd, width=590, spacing=1.24)
+
+        # Right: real Review Page screenshot + evidence highlight + Agree/Disagree zoom
+        b = a * rise(t, starts[3] + 0.1, 0.5)
         _, to = browser(ctx, "docs_review-page-decision.png", PX, PY, PW, "localhost  ·  review page", b)
-        tag = a * rise(t, c("pilot", "on a small sample"), 0.5)
-        chip(ctx, 120, 690, "Pilot: 40 abstracts · 8 study records", BLUE, tag, 25, 24, 56)
-        ev = a * rise(t, c("pilot", "each decision"), 0.5) * fall(t, c("pilot", "so you can agree", -0.2), 0.4)
+        ev = a * rise(t, c("pilot", "beside its evidence", -0.2), 0.45) * fall(t, c("pilot", "assess", -0.15), 0.35)
         x0, y0 = to(832, 622)
         x1, y1 = to(2118, 1250)
-        rrect(ctx, x0, y0, x1 - x0, y1 - y0, 10)
+        rrect(ctx, x0, y0, x1 - x0, y1 - y0, 8)
         rgba(ctx, ORANGE, ev)
-        ctx.set_line_width(5)
+        ctx.set_line_width(4.5)
         ctx.stroke()
-        chip(ctx, x0, y0 - 54, "The evidence behind each decision", ORANGE, ev, 22, 18, 44, solid=True)
-        z = a * rise(t, c("pilot", "so you can agree"), 0.5)
-        zw, zx, zy = 700, PX + PW - 730, PY + PH - 150 + 16 * (1 - z)
-        shadow(ctx, zx - 14, zy - 14, zw + 28, 118, 16, z, 2)
-        rrect(ctx, zx - 14, zy - 14, zw + 28, 118, 16)
+        z = a * rise(t, c("pilot", "assess", -0.1), 0.45)
+        zw, zx, zy = 680, PX + PW - 710, PY + PH - 134 + 12 * (1 - z)
+        shadow(ctx, zx - 12, zy - 12, zw + 24, 108, 12, z, 1.5)
+        rrect(ctx, zx - 12, zy - 12, zw + 24, 108, 12)
         rgba(ctx, WHITE, z)
         ctx.fill_preserve()
         rgba(ctx, ORANGE, z)
-        ctx.set_line_width(4)
+        ctx.set_line_width(3.5)
         ctx.stroke()
         paste(ctx, "docs_review-page-decision.png", zx, zy, zw, z, crop=(1508, 1336, 664, 86))
-    footer(ctx, "Illustrative session, following the emotion regulation example in the Synthesizer docs. "
-                "The review page is a screenshot.", rise(t, 0.6, 0.6))
 
+    else:
+        # Step 5: Run — streamlined funnel -> real results overlay (no decorative blue pill)
+        sub_k = a * rise(t, c("run", "full review", 0.2), 0.45)
+        hrule(ctx, 120, yb + 34, 540, LINE, sub_k)
+        text(ctx, "Completed in a fraction of the time of a manual review.",
+             120, yb + 58, 23, FONT_MED, CERULEAN, sub_k, width=540, spacing=1.24)
 
-def s_walk2(ctx, t):
-    light_page(ctx, "HOW IT WORKS")
-    rail(ctx, t, 4, 0.1)
-    a = rise(t, 0.15, 0.5)
-    yb = walk_text(ctx, 4, a)
-    chip(ctx, 120, yb + 44, "In a fraction of the time", BLUE, rise(t, c("run", "in a fraction"), 0.5), 26, 24,
-         58, solid=True)
-    swap = c("run", "builds your maps", -0.2)
-    f = fall(t, swap, 0.4)
-    text(ctx, "The emotion regulation example", PX, PY, 26, "Roboto Medium", MUTED, f * rise(t, 0.4, 0.5))
-    t0s = [c("run", "screens the papers"), c("run", "screens the papers", 0.7),
-           c("run", "selects the analyses")]
-    for i, (label, val) in enumerate(FUNNEL):
-        k = rise(t, t0s[i], 0.7)
-        bw = max(14, 900 * val / FUNNEL[0][1] * k)
-        by = PY + 62 + i * 104
-        rrect(ctx, PX, by, bw, 70, 10)
-        rgba(ctx, BLUE if i == 2 else mix(BLUE, WHITE, 0.45), f * clamp(k * 2))
-        ctx.fill()
-        s = f"<b>{int(round(val * ease(k))):,}</b>  {label}"
-        inside = 900 * val / FUNNEL[0][1] > 560           # decided by the bar's final width, so it never jumps
-        text(ctx, s, PX + 24 if inside else PX + bw + 20, by + 17, 29, "Roboto", WHITE if inside else INK,
-             f * (clamp((k - 0.6) / 0.3) if inside else clamp(k * 1.5)))
-    k = rise(t, c("run", "selects the analyses", 0.7), 0.6)
-    text(ctx, "<b>299</b> analyses selected, for <b>3</b> meta-analytic maps", PX, PY + 62 + 3 * 104 + 6, 29,
-         "Roboto", INK, f * k)
-    b = rise(t, swap + 0.15, 0.7)
-    browser(ctx, "docs_results-overlay.png", PX, PY + 14 * (1 - b), PW, "localhost  ·  results", b)
-    footer(ctx, "Counts and results page: the emotion regulation example review in the Synthesizer docs "
-                "(NeuroStore records mode).", rise(t, 0.6, 0.6))
+        swap = c("run", "building your maps", -0.25)
+        f = a * fall(t, swap, 0.35)
+        text(ctx, "Emotion regulation example", PX, PY + 14, 23, FONT_MED, MUTED,
+             f * rise(t, starts[4] + 0.15, 0.4))
+        t0s = [c("run", "screening papers", -0.1), c("run", "screening papers", 0.55),
+               c("run", "reported contrasts")]
+        for i, (label, val) in enumerate(FUNNEL):
+            k = rise(t, t0s[i], 0.6)
+            bw = max(14, 920 * val / FUNNEL[0][1] * k)
+            by = PY + 72 + i * 100
+            rrect(ctx, PX, by, bw, 66, 8)
+            rgba(ctx, BLUE if i == 2 else mix(BLUE, WHITE, 0.42), f * clamp(k * 2))
+            ctx.fill()
+            s = f"<b>{int(round(val * ease(k))):,}</b>  {label}"
+            inside = 920 * val / FUNNEL[0][1] > 560
+            text(ctx, s, PX + 24 if inside else PX + bw + 20, by + 16, 26, FONT_SANS,
+                 WHITE if inside else INK, f * (clamp((k - 0.55) / 0.3) if inside else clamp(k * 1.5)))
+        k_sel = rise(t, c("run", "reported contrasts", 0.55), 0.45)
+        text(ctx, "<b>299</b> reported contrasts selected  →  <b>3</b> consensus maps",
+             PX, PY + 72 + 3 * 100 + 8, 26, FONT_SANS, INK, f * k_sel)
+
+        b = a * rise(t, swap + 0.15, 0.55)
+        browser(ctx, "docs_results-overlay.png", PX, PY + 12 * (1 - b), PW, "localhost  ·  results", b)
 
 
 # --------------------------------------------------------------------------- #
-# 9. Judges and the protocol
+# 7. Why it's better: Custom criteria + Individual contrasts (flat editorial)
 # --------------------------------------------------------------------------- #
 
-def node(ctx, x, y, w, h, title, body, a, icon=None):
-    card(ctx, x, y, w, h, a)
-    ty = y + 24
-    if icon == "person":
-        glyph(ctx, "person", x + w / 2, y + 62, 34, BLUE, a)
-        text(ctx, title, x + w / 2, y + 112, 28, "Roboto Medium", INK, a, "center")
-        return
-    if icon == "lock":
-        lock(ctx, x + 44, y + h / 2 - 2, 50, BLUE, a)
-        text(ctx, title, x + 78, y + h / 2 - 40, 26, "Roboto Medium", INK, a)
-        text(ctx, body, x + 78, y + h / 2 - 2, 22, "Roboto", MUTED, a)
-        return
-    text(ctx, title, x + 24, ty, 29, "Roboto Medium", INK, a)
-    text(ctx, body, x + 24, ty + 46, 21.5, "Roboto", MUTED, a, width=w - 44, spacing=1.12)
-
-
-def s_judges(ctx, t):
-    light_page(ctx, "HOW IT WORKS")
-    heading(ctx, "Isolated judges. A registered protocol.", t)
-    a = rise(t, 0.4, 0.6)
-    cy = 420
-    node(ctx, 120, cy - 80, 170, 160, "You", "", a, "person")
-    for dy, flip in ((-12, False), (12, True)):
-        x0, x1 = (298, 332) if not flip else (332, 298)
-        arrow(ctx, x0, cy + dy, x1, cy + dy, DIM, a, 3, 10)
-    node(ctx, 340, cy - 105, 320, 210, "Orchestrator",
-         "The agent you chat with. It plans, launches each stage and reports back. It never judges.", a)
-    arrow(ctx, 668, cy, 702, cy, DIM, a, 3, 10)
-    p = rise(t, c("judges", "the registered protocol", -0.2), 0.5)
-    glow = p * fall(t, c("judges", "Any rule change"), 0.6)
-    if glow > 0:
-        rrect(ctx, 704, cy - 86, 242, 172, 18)
-        rgba(ctx, ORANGE, 0.9 * glow)
-        ctx.set_line_width(5)
-        ctx.stroke()
-    node(ctx, 710, cy - 80, 230, 160, "Protocol v1", "registered", a, "lock")
-    arrow(ctx, 948, cy, 982, cy, DIM, a, 3, 10)
-    j = rise(t, c("judges", "separate, isolated"), 0.6)
-    rrect(ctx, 990, cy - 150, 500, 300, 18)
-    rgba(ctx, BLUE, 0.05 * j)
-    ctx.fill_preserve()
-    rgba(ctx, BLUE, 0.7 * j)
-    ctx.set_line_width(2.5)
-    ctx.set_dash([10, 8])
-    ctx.stroke()
-    ctx.set_dash([])
-    text(ctx, "Judges: fresh, isolated sessions", 990, cy - 192, 24, "Roboto Medium", BLUE, j)
-    for i in range(6):
-        k = rise(t, c("judges", "separate, isolated") + 0.1 + i * 0.08, 0.5)
-        x, y = 1006 + (i % 3) * 161, cy - 134 + (i // 3) * 138
-        card(ctx, x, y, 146, 122, k, r=12, border=mix(BLUE, WHITE, 0.4), lift=False)
-        text(ctx, "Judge", x + 73, y + 14, 25, "Roboto Medium", INK, k, "center")
-        d = rise(t, c("judges", "working strictly", 0.2) + i * 0.08, 0.45)
-        glyph(ctx, "doc", x + 40, y + 82 - 10 * (1 - d), 15, BLUE, d)
-        text(ctx, "1 batch", x + 62, y + 70, 20, "Roboto", MUTED, d)
-    arrow(ctx, 1498, cy, 1532, cy, DIM, a, 3, 10)
-    node(ctx, 1540, cy - 80, 260, 160, "Ledger", "Validates and records every decision.", a)
-    cap = rise(t, c("judges", "working strictly"), 0.5)
-    text(ctx, "Each sees only the protocol and its own batch of papers.", 1240, cy + 166, 23, "Roboto", BLUE,
-         cap, "center")
-    # amendments
-    m = rise(t, c("judges", "Any rule change"), 0.6)
-    y = 690
-    text(ctx, "Changing the rules", 120, y - 20, 26, "Roboto Medium", INK, m)
-    x0, x1 = 420, 1040
-    rgba(ctx, LINE, m)
-    ctx.set_line_width(4)
-    ctx.move_to(x0, y)
-    ctx.line_to(x1, y)
-    ctx.stroke()
-    g = rise(t, c("judges", "a formal amendment", -0.2), 0.8)
-    rgba(ctx, ORANGE, m)
-    ctx.move_to(x0, y)
-    ctx.line_to(lerp(x0, x1, g), y)
-    ctx.stroke()
-    for x, label, on in ((x0, "v1", m), (x1, "v2", g if g >= 1 else 0)):
-        rgba(ctx, BLUE if x == x0 else ORANGE, max(on, 0.0))
-        ctx.arc(x, y, 15, 0, 2 * math.pi)
-        ctx.fill()
-        text(ctx, label, x, y + 24, 25, "Roboto Medium", INK, on, "center")
-    chip(ctx, 562, y - 64, "amendment: approved by you, with a reason", ORANGE, rise(t, c("judges", "a formal "
-         "amendment"), 0.5), 21, 16, 42)
-    text(ctx, "Every version is kept. Only the decisions a change affects are judged again.", 1100, y - 34, 23,
-         "Roboto", MUTED, g, width=640, spacing=1.15)
-    for i, (word, phrase) in enumerate((("Transparent", "transparent"), ("Traceable", "traceable"),
-                                        ("Reproducible", "reproducible"))):
-        k = rise(t, c("judges", phrase, -0.1), 0.5)
-        x = 300 + i * 490
-        badge(ctx, x, 880 + 8 * (1 - k), 24, GREEN, k)
-        text(ctx, word, x + 44, 850 + 8 * (1 - k), 48, "Roboto Medium", BLUE, k)
-
-
-# --------------------------------------------------------------------------- #
-# 11-13. Why it is better
-# --------------------------------------------------------------------------- #
-
-def s_how(ctx, t):
-    light_page(ctx, "WHY IT'S BETTER")
-    heading(ctx, "Why it beats earlier automated tools", t)
-    n = rise(t, c("how", "two main reasons"), 0.5)
-    for i, (title, body, phrase) in enumerate((
-            ("Your own criteria", "Numbered inclusion and exclusion rules, applied to every paper, as in a "
-                                  "manual review.", "First, it applies"),
-            ("Individual analyses", "Each analysis in a paper is judged on its own, instead of pooling "
-                                    "everything.", "And second, it selects"))):
-        k = rise(t, c("how", phrase), 0.6)
-        x, y, w, h = 120 + i * 870, 262, 810, 620
-        card(ctx, x, y, w, h, max(n * 0.55, k))
-        text(ctx, str(i + 1), x + 48, y + 14, 130, "Roboto Bold", BLUE, max(n * 0.55, k))
-        text(ctx, title, x + 52, y + 190 + 10 * (1 - k), 48, "Roboto Medium", INK, k)
-        text(ctx, body, x + 52, y + 262, 29, "Roboto", MUTED, k, width=w - 110, spacing=1.18)
-        yy = y + 410
-        if i == 0:
-            for j, (code, label, col, kind) in enumerate((
-                    ("I2", "Instructed emotion regulation task", GREEN, "include if"),
-                    ("I4", "Whole-brain peak coordinates", GREEN, "include if"),
-                    ("E1", "Results only for regions of interest", RED, "exclude if"))):
-                r = rise(t, c("how", phrase) + 0.5 + j * 0.25, 0.4)
-                ry = yy + j * 60
-                chip(ctx, x + 52, ry, code, col, r, 21, 12, 40, font="Roboto Mono")
-                text(ctx, label, x + 136, ry + 5, 26, "Roboto", INK, r)
-                text(ctx, kind, x + w - 52, ry + 8, 21, "Roboto Medium", col, r, "right")
-        else:
-            for j in range(7):
-                r = rise(t, c("how", phrase) + 0.5 + j * 0.1, 0.4)
-                keep = j in (1, 2)
-                bx = x + 52 + j * 100
-                rrect(ctx, bx, yy + 6, 84, 84, 12)
-                rgba(ctx, BLUE if keep else rgb("#e3e9ef"), r)
-                ctx.fill()
-                (check if keep else cross)(ctx, bx + 42, yy + 49, 26 if keep else 22, WHITE if keep else DIM, r, 5)
-            text(ctx, "7 analyses in one paper: 2 selected, 5 excluded", x + 52, yy + 116, 26, "Roboto", INK,
-                 rise(t, c("how", phrase) + 1.3, 0.5))
-
-
-# Li et al. 2018 (PMID 29787789) as NeuroStore has it, with the decisions of the Synthesizer emotion
-# regulation example review (~/repos/cbma-workspaces/interactive-records-er, decisions/selection.jsonl).
-STUDY_ROWS = [("Main effect of regulation (ANOVA)", 11), ("Increase > maintain", 7), ("Decrease > maintain", 6),
-              ("Conjunction", 6), ("Increase > decrease", 2), ("Ventral striatum (PPI)", 6), ("Amygdala (PPI)", 2)]
-DECISIONS = [("Excluded: omnibus effect", RED), ("Up-regulation", BLUE), ("Down-regulation", BLUE),
-             ("Excluded: conjunction", RED), ("Excluded: no baseline condition", RED),
-             ("Excluded: connectivity", RED), ("Excluded: connectivity", RED)]
+STUDY_ROWS = [
+    ("Main effect of regulation (ANOVA)", 11),
+    ("Increase > maintain", 7),
+    ("Decrease > maintain", 6),
+    ("Conjunction", 6),
+    ("Increase > decrease", 2),
+    ("Ventral striatum (PPI)", 6),
+    ("Amygdala (PPI)", 2),
+]
+DECISIONS = [
+    ("Excluded · omnibus effect", RED),
+    ("Up-regulation", BLUE),
+    ("Down-regulation", BLUE),
+    ("Excluded · conjunction", RED),
+    ("Excluded · no baseline", RED),
+    ("Excluded · connectivity", RED),
+    ("Excluded · connectivity", RED),
+]
 MAP_OF_ROW = {1: "up_regulation", 2: "down_regulation"}
-ROW_Y0, ROW_DY = 168, 58
+ROW_Y0, ROW_DY = 144, 54
 
 
 def s_example(ctx, t):
-    light_page(ctx, "WHY IT'S BETTER")
-    heading(ctx, "One paper, seven analyses.", t)
-    x, y, w = 120, 236, 680
-    h = ROW_Y0 + len(STUDY_ROWS) * ROW_DY + 14
-    a = rise(t, 0.3, 0.6)
-    card(ctx, x, y, w, h, a)
-    text(ctx, "Li et al., 2018", x + 34, y + 22, 29, "Roboto Medium", INK, a)
-    text(ctx, "The cognitive up- and down-regulation of positive emotion", x + 34, y + 64, 21, "Roboto", MUTED, a)
-    text(ctx, "Analyses reported", x + 34, y + 118, 21, "Roboto Medium", MUTED, a)
-    text(ctx, "peaks", x + w - 36, y + 118, 21, "Roboto Medium", MUTED, a, "right")
-    when = {1: c("example", "one to the up-regulation"), 2: c("example", "one to down-regulation")}
+    light_page(ctx, progress=_PROGRESS)
+    heading(ctx, "Custom criteria, applied contrast by contrast.", t)
+
+    # Plain inline typographic rule summary (no rounded capsule chips)
+    rc = rise(t, c("example", "applies your criteria", -0.2), 0.45)
+    rx = 120
+    text(ctx, "Criteria:", rx, 146, 21, FONT_BOLD, MUTED, rc)
+    rx += 102
+    rules = [("I2", "Instructed regulation task", GREEN),
+             ("I4", "Whole-brain peak coordinates", GREEN),
+             ("E1", "Exclude ROI-only results", RED)]
+    for i, (code, lbl, col) in enumerate(rules):
+        if i > 0:
+            text(ctx, "·", rx, 146, 21, FONT_MED, DIM, rc)
+            rx += 24
+        cw, _ = text(ctx, code, rx, 146, 21, FONT_BOLD, col, rc)
+        rx += cw + 10
+        lw, _ = text(ctx, lbl, rx, 146, 21, FONT_SANS, INK, rc)
+        rx += lw + 22
+
+    # Flat crisp table card for Li et al., 2018
+    x, y, w = 120, 206, 670
+    h = ROW_Y0 + len(STUDY_ROWS) * ROW_DY + 16
+    a = rise(t, c("example", "individual analyses", -0.3), 0.5)
+    card(ctx, x, y, w, h, a, r=10, fill=WHITE, border=LINE, lift=False)
+    text(ctx, "Li et al., 2018", x + 30, y + 22, 27, FONT_BOLD, INK, a)
+    text(ctx, "The cognitive up- and down-regulation of positive emotion", x + 30, y + 58, 20, FONT_SANS, MUTED, a)
+    hrule(ctx, x + 24, y + 96, w - 48, LINE, a, 1.0)
+    text(ctx, "Reported contrasts / analyses", x + 30, y + 106, 18, FONT_BOLD, MUTED, a)
+    text(ctx, "Peaks", x + w - 32, y + 106, 18, FONT_BOLD, MUTED, a, "right")
+
+    when = {1: c("example", "one to up-regulation"), 2: c("example", "one to down-regulation")}
     rest = [i for i in range(len(STUDY_ROWS)) if i not in when]
     for n, i in enumerate(rest):
-        when[i] = c("example", "and excludes") + n * 0.22
-    sweep = c("example", "It reports seven")
-    maps = {"up_regulation": (296, "Up-regulation map"), "down_regulation": (590, "Down-regulation map")}
+        when[i] = c("example", "excludes the other five") + n * 0.16
+    sweep = c("example", "Out of seven")
+    maps = {"up_regulation": (268, "Up-regulation map"), "down_regulation": (556, "Down-regulation map")}
+
     for i, (label, peaks) in enumerate(STUDY_ROWS):
         ry = y + ROW_Y0 + i * ROW_DY
-        mid = ry + 16
+        mid = ry + 15
         col = DECISIONS[i][1]
-        k = rise(t, when[i], 0.5)
-        counted = rise(t, sweep + i * 0.12, 0.3) * fall(t, sweep + 1.6, 0.5)
+        k = rise(t, when[i], 0.4)
+        counted = rise(t, sweep + i * 0.10, 0.25) * fall(t, sweep + 1.35, 0.4)
         if counted > 0 or k > 0:
-            rrect(ctx, x + 18, ry - 10, w - 36, 52, 10)
-            rgba(ctx, col if k > 0 else BLUE, 0.10 * max(counted, k))
-            ctx.fill_preserve()
-            rgba(ctx, col if k > 0 else BLUE, 0.8 * k)
-            ctx.set_line_width(2)
-            ctx.stroke()
-            ctx.new_path()
-        text(ctx, esc(label), x + 36, ry, 25, "Roboto", INK, a)
-        text(ctx, str(peaks), x + w - 36, ry + 2, 23, "Roboto Mono", MUTED, a, "right")
-        arrow(ctx, x + w + 10, mid, lerp(x + w + 10, x + w + 62, k), mid, col, k, 3, 11)
-        pill(ctx, x + w + 72, mid - 23, 392, 46, col, k, DECISIONS[i][0], 22)
-        if i in MAP_OF_ROW:
-            by = maps[MAP_OF_ROW[i]][0]
-            arrow(ctx, x + w + 474, mid, 1332, by + 112, BLUE, k * 0.8, 3, 12)
-    for key, (by, label) in maps.items():
-        m = rise(t, when[1 if key == "up_regulation" else 2] + 0.3, 0.7)
-        card(ctx, 1345, by - 46, 455, 286, m)
-        text(ctx, label, 1372, by - 30, 25, "Roboto Medium", BLUE, m)
-        brain(ctx, f"synthesizer_{key}_lateral", 1420, by + 8, 300, m)
-    q = rise(t, c("example", "recording a reason", 0.9), 0.6)
-    yy = 880
-    card(ctx, 120, yy + 10 * (1 - q), 1680, 84, q, fill=rgb("#fdf3f2"), border=rgb("#f1c9c6"), lift=False)
-    badge(ctx, 168, yy + 42 + 10 * (1 - q), 19, RED, q, "cross")
-    text(ctx, "A keyword-based synthesis pools all seven into a single map.", 206, yy + 23 + 10 * (1 - q), 30,
-         "Roboto", INK, q)
-    footer(ctx, "Li et al., Biol Psychol 2018, as indexed in NeuroStore. Decisions and maps: the emotion "
-                "regulation example review in the Synthesizer docs.", a)
+            rrect(ctx, x + 16, ry - 9, w - 32, 46, 6)
+            rgba(ctx, col if k > 0 else BLUE, 0.09 * max(counted, k))
+            ctx.fill()
+        text(ctx, esc(label), x + 30, ry, 22, FONT_SANS, INK if i in MAP_OF_ROW or k == 0 else MUTED, a)
+        text(ctx, str(peaks), x + w - 32, ry + 1, 20, FONT_SANS, MUTED, a, "right")
 
+        # Clean arrow + flat typographic status label (no stacked pill buttons)
+        arrow(ctx, x + w + 14, mid, lerp(x + w + 14, x + w + 62, k), mid, col, 0.85 * k, 2.2, 10)
+        is_keep = i in MAP_OF_ROW
+        lbl_col = CERULEAN if is_keep else RED
+        text(ctx, DECISIONS[i][0], x + w + 78, ry + 1, 22, FONT_BOLD if is_keep else FONT_SANS,
+             lbl_col, k * (1.0 if is_keep else 0.88))
+        if is_keep:
+            by = maps[MAP_OF_ROW[i]][0]
+            arrow(ctx, x + w + 290, mid, 1340, by + 104, BLUE, k * 0.85, 2.5, 11)
+
+    for key, (by, label) in maps.items():
+        m = rise(t, when[1 if key == "up_regulation" else 2] + 0.22, 0.6)
+        card(ctx, 1352, by - 40, 448, 260, m, r=10, fill=WHITE, border=LINE, lift=False)
+        text(ctx, label, 1380, by - 22, 23, FONT_BOLD, CERULEAN, m)
+        brain(ctx, f"synthesizer_{key}_lateral", 1434, by + 14, 276, m)
+
+    # Bottom flat editorial takeaway strip (no drop-shadow card, no cartoon circle icon)
+    q = rise(t, c("example", "excludes the other five", 0.55), 0.5)
+    yy = 880
+    hrule(ctx, 120, yy, 1680, RED, 0.35 * q, 1.5)
+    cross(ctx, 134, yy + 36, 16, RED, q, 3.2)
+    text(ctx, "A keyword-based synthesis pools all seven contrasts into a single map.",
+         164, yy + 20, 25, FONT_MED, INK, q)
+
+
+# --------------------------------------------------------------------------- #
+# 8. Results: Emotion regulation maps + editorial NeuroMetaBench summary band
+# --------------------------------------------------------------------------- #
 
 SCORES = json.loads((ASSETS / "map_scores.json").read_text())["down_regulation"]
-
-
-def s_maps(ctx, t):
-    light_page(ctx, "WHY IT'S BETTER")
-    heading(ctx, "Down-regulating emotion: one question, three syntheses.", t)
-    cols = [("Synthesizer", "synthesizer_down_regulation", BLUE, SCORES["synthesizer"], c("maps", "a map")),
-            ("Expert meta-analysis", "reference_decrease", ORANGE, None, c("maps", "the expert meta-analysis", -0.5)),
-            ("Keyword-based", "baseline_all", GREY, SCORES["keyword"], c("maps", "while a keyword-based"))]
-    for i, (label, name, col, score, t0) in enumerate(cols):
-        k = rise(t, t0, 0.8)
-        cx = 400 + i * 560
-        text(ctx, label, cx, 248, 38, "Roboto Medium", col, k, "center")
-        rgba(ctx, col, k)
-        ctx.rectangle(cx - 36, 302, 72, 4)
-        ctx.fill()
-        brain(ctx, f"{name}_lateral", cx - 205, 326 + 10 * (1 - k), 410, k)
-        brain(ctx, f"{name}_medial", cx - 165, 634 + 10 * (1 - k), 330, k)
-        if score:
-            d = rise(t, t0 + (0.9 if i == 0 else 0.7), 0.6)
-            text(ctx, "agreement with the expert map", cx, 884, 22, "Roboto", MUTED, d, "center")
-            text(ctx, f"Dice <b>{score['dice']:.2f}</b>   ·   r = <b>{score['r']:.2f}</b>", cx, 916, 34, "Roboto",
-                 col if i == 0 else INK, d, "center")
-        else:
-            d = rise(t, t0 + 0.5, 0.6)
-            text(ctx, "the published reference", cx, 884, 22, "Roboto", MUTED, d, "center")
-            text(ctx, "Morawetz et al., 2022", cx, 916, 30, "Roboto", INK, d, "center")
-    footer(ctx, "Dice: overlap of FDR-thresholded maps (z &gt; 1.96). r: correlation of unthresholded maps. "
-                "Keyword-based: every analysis of every study the search matched.", rise(t, 1.0, 0.6))
-
-
-# --------------------------------------------------------------------------- #
-# 14. Evidence
-# --------------------------------------------------------------------------- #
-
 with open(ASSETS / "fig4_points.csv") as fh:
     FIG4 = [(float(r["baseline_r2"]), float(r["pipeline_r2"])) for r in csv.DictReader(fh)]
 
 
-def scatter(ctx, t, a, x, y, size):
-    card(ctx, x - 110, y - 40, size + 170, size + 150, a)
-    rgba(ctx, LINE, a)
-    ctx.set_line_width(1.5)
-    for v in (0, 0.25, 0.5, 0.75, 1.0):
-        ctx.move_to(x + size * v, y)
-        ctx.line_to(x + size * v, y + size)
-        ctx.move_to(x, y + size - size * v)
-        ctx.line_to(x + size, y + size - size * v)
-    ctx.stroke()
-    d = rise(t, 0.2, 0.8)
-    rgba(ctx, DIM, a)
-    ctx.set_line_width(2)
-    ctx.set_dash([8, 8])
-    ctx.move_to(x, y + size)
-    ctx.line_to(x + size * d, y + size - size * d)
-    ctx.stroke()
-    ctx.set_dash([])
-    for v in (0, 0.5, 1.0):
-        text(ctx, f"{v:g}", x + size * v, y + size + 10, 21, "Roboto", MUTED, a, "center")
-        text(ctx, f"{v:g}", x - 14, y + size - size * v - 13, 21, "Roboto", MUTED, a, "right")
-    text(ctx, "Search-only automation  (r² with the expert map)", x + size / 2, y + size + 46, 23, "Roboto",
-         MUTED, a, "center")
-    ctx.save()
-    ctx.translate(x - 84, y + size / 2)
-    ctx.rotate(-math.pi / 2)
-    text(ctx, "With LLM-guided selection  (r² with the expert map)", 0, 0, 23, "Roboto", MUTED, a, "center")
-    ctx.restore()
-    for i, (bx, ay) in enumerate(sorted(FIG4, key=lambda p: p[1] - p[0])):
-        k = rise(t, 0.7 + i * 0.06, 0.5)
-        if k <= 0:
-            continue
-        ctx.arc(x + size * bx, y + size - size * ay, 11 * (0.4 + 0.6 * k), 0, 2 * math.pi)
-        rgba(ctx, BLUE if ay > bx else GREY, a * k * 0.9)
-        ctx.fill_preserve()
-        rgba(ctx, WHITE, a * k)
-        ctx.set_line_width(2)
-        ctx.stroke()
-    text(ctx, "above the line: closer to the expert map", x + 18, y + 12, 21, "Roboto Medium", BLUE,
-         a * rise(t, 2.6, 0.6))
+def s_maps(ctx, t):
+    light_page(ctx, progress=_PROGRESS)
+    heading(ctx, "Closer to published expert meta-analyses.", t)
 
+    cols = [
+        ("Synthesizer", "synthesizer_down_regulation", CERULEAN, SCORES["synthesizer"], c("maps", "The result")),
+        ("Expert meta-analysis", "reference_decrease", ORANGE, None, c("maps", "the expert map", -0.35)),
+        ("Keyword-based", "baseline_all", GREY, SCORES["keyword"], c("maps", "keyword-based", -0.15)),
+    ]
+    for i, (label, name, col, score, t0) in enumerate(cols):
+        k = rise(t, t0, 0.65)
+        cx = 400 + i * 560
+        text(ctx, label, cx, 160, 29, FONT_BOLD, col, k, "center")
+        hrule(ctx, cx - 32, 206, 64, col, k, 3)
+        brain(ctx, f"{name}_lateral", cx - 185, 228 + 10 * (1 - k), 370, k)
+        brain(ctx, f"{name}_medial", cx - 148, 504 + 10 * (1 - k), 296, k)
+        if score:
+            d = rise(t, t0 + 0.5, 0.5)
+            text(ctx, "Agreement with expert map", cx, 718, 19, FONT_SANS, MUTED, d, "center")
+            text(ctx, f"Dice <b>{score['dice']:.2f}</b>   ·   r = <b>{score['r']:.2f}</b>",
+                 cx, 746, 28, FONT_MED, col if i == 0 else INK, d, "center")
+        else:
+            d = rise(t, t0 + 0.4, 0.5)
+            text(ctx, "Published reference (down-regulation)", cx, 718, 19, FONT_SANS, MUTED, d, "center")
+            text(ctx, "Morawetz et al., 2022", cx, 746, 26, FONT_MED, INK, d, "center")
 
-
-
-def s_evidence(ctx, t):
-    light_page(ctx, "EVIDENCE")
-    heading(ctx, "Tested against expert meta-analyses", t)
+    # Quiet editorial NeuroMetaBench summary band (no floating glowing dark widget, no r^2 pill)
     wins, n = sum(1 for b, p in FIG4 if p > b), len(FIG4)
-    s0 = c("validation", "a benchmark")
-    scatter(ctx, t - s0, rise(t, s0 - 0.2, 0.6), 250, 290, 560)
-    x = 1010
-    k = rise(t, c("validation", "twenty-six"), 0.6)
-    text(ctx, f"{wins} of {n}", x, 270 + 12 * (1 - k), 150, "Roboto Bold", BLUE, k)
-    text(ctx, "meta-analyses came closer to the expert map than search-only automation", x + 4, 452, 33,
-         "Roboto Light", INK, k, width=760, spacing=1.15)
-    m = rise(t, c("validation", "than search-only"), 0.6)
     pm, bm = sum(p for _, p in FIG4) / n, sum(b for b, _ in FIG4) / n
-    text(ctx, f"r²  {pm:.2f}", x, 610, 84, "Roboto Bold", BLUE, m)
-    text(ctx, f"vs  {bm:.2f}", x + 420, 610, 84, "Roboto Bold", GREY, m)
-    text(ctx, "mean agreement with the published maps", x + 4, 720, 30, "Roboto Light", INK, m)
-    footer(ctx, f"NeuroMetaBench: {n} meta-analyses from 8 published reviews, run with AutoNIMA, the pipeline "
-                "Synthesizer implements as agent skills (de la Vega et al., bioRxiv 2026). As agent skills: no "
-                "significant loss of accuracy in 3 of 3 setups.", rise(t, s0, 0.6))
+    nb = rise(t, c("maps", "Neuro-Meta-Bench", -0.2), 0.55)
+    by = 826
+    rgba(ctx, SURFACE, nb)
+    ctx.rectangle(120, by, 1680, 128)
+    ctx.fill()
+    hrule(ctx, 120, by, 1680, LINE, nb, 1.5)
+    hrule(ctx, 120, by + 128, 1680, LINE, nb, 1.5)
+
+    text(ctx, f"{wins} of {n}", 156, by + 24, 56, FONT_SERIF, CERULEAN, nb)
+    vrule(ctx, 376, by + 24, 80, LINE, nb, 1.5)
+    text(ctx, "NeuroMetaBench validation", 412, by + 26, 26, FONT_BOLD, INK, nb)
+    text(ctx, "Closer to published expert maps than search-only automation across 8 independent reviews.",
+         412, by + 66, 22, FONT_SANS, MUTED, nb)
+    # Right-aligned tabular metric (no capsule pill)
+    text(ctx, f"{pm:.2f} vs {bm:.2f}", 1764, by + 26, 34, FONT_BOLD, INK, nb, "right")
+    text(ctx, "Mean r² with expert maps", 1764, by + 72, 20, FONT_SANS, MUTED, nb, "right")
 
 
 # --------------------------------------------------------------------------- #
-# 15-16. Get started
+# 9. Finale: Try it now. (clean deep navy, no kicker, no unclickable URL pill)
 # --------------------------------------------------------------------------- #
 
-TERM = [("/plugin marketplace add neurostuff/synthesizer", "Marketplace added"),
-        ("/plugin install synthesizer@synthesizer", "Synthesizer installed"),
-        ("Plan a meta-analysis of emotion regulation", None)]
-CPS = 36
+TERM = [
+    ("/plugin marketplace add neurostuff/synthesizer", "Marketplace added"),
+    ("/plugin install synthesizer@synthesizer", "Synthesizer installed"),
+    ("Plan a meta-analysis of emotion regulation", None),
+]
+CPS = 38
 
 
 def s_cta(ctx, t):
-    blue_page(ctx)
-    k = rise(t, 0.2, 0.6)
-    text(ctx, spaced("GET STARTED"), 124, 150, 28, "Roboto Medium", ORANGE_L, k)
-    text(ctx, "Try it today.", 118, 186 + 14 * (1 - k), 96, "Roboto Medium", WHITE, k)
-    a = rise(t, 0.5, 0.7)
-    x, y, w, h = 120, 356, 1060, 440
-    shadow(ctx, x, y, w, h, 18, a, 2)
-    rrect(ctx, x, y, w, h, 18)
-    rgba(ctx, rgb("#0b1e31"), a)
-    ctx.fill()
-    for i, col in enumerate((rgb("#f26b5e"), rgb("#f5bf4f"), rgb("#5fc454"))):
-        rgba(ctx, col, a)
-        ctx.arc(x + 32 + i * 24, y + 30, 7, 0, 2 * math.pi)
+    dark_page(ctx, band=170, progress=_PROGRESS)
+    k = rise(t, 0.10, 0.5)
+    text(ctx, tight("Try it now.", -1400), 120, 108 + 10 * (1 - k), 86, FONT_SERIF, WHITE, k)
+
+    # Left: clean dark Claude Code terminal
+    a = rise(t, 0.30, 0.6)
+    x, y, w, h = 120, 246, 1060, 444
+    rrect(ctx, x, y, w, h, 12)
+    rgba(ctx, rgb("#06101c"), a)
+    ctx.fill_preserve()
+    rgba(ctx, WHITE, 0.16 * a)
+    ctx.set_line_width(1.5)
+    ctx.stroke()
+    for i in range(3):
+        rgba(ctx, WHITE, 0.25 * a)
+        ctx.arc(x + 28 + i * 20, y + 26, 5.5, 0, 2 * math.pi)
         ctx.fill()
-    text(ctx, "Claude Code", x + w / 2, y + 17, 21, "Roboto Medium", rgb("#8ba3ba"), a, "center")
-    starts = [c("cta", "just add the Synthesizer")]
-    starts.append(starts[0] + len(TERM[0][0]) / CPS + 0.75)
-    starts.append(max(c("cta", "and describe"), starts[1] + len(TERM[1][0]) / CPS + 0.75))
-    ly = y + 92
+    text(ctx, "Claude Code", x + w / 2, y + 14, 18, FONT_MED, rgb("#8ba3ba"), a, "center")
+    hrule(ctx, x + 1, y + 50, w - 2, WHITE, 0.08 * a, 1.0)
+
+    starts = [c("cta", "add the plugin", -0.35)]
+    starts.append(starts[0] + len(TERM[0][0]) / CPS + 0.65)
+    starts.append(max(c("cta", "describe your first"), starts[1] + len(TERM[1][0]) / CPS + 0.65))
+    ly = y + 86
     for i, (cmd, done) in enumerate(TERM):
         if t < starts[i]:
             if i == 0:
-                text(ctx, "&gt;", x + 40, ly, 28, "Roboto Mono", ORANGE_L, a)
-                text(ctx, caret(t), x + 76, ly, 28, "Roboto Mono", WHITE, a)
+                text(ctx, "&gt;", x + 38, ly, 26, FONT_MONO, ORANGE_L, a)
+                text(ctx, caret(t), x + 74, ly, 26, FONT_MONO, WHITE, a)
             break
         s = typed(cmd, t, starts[i], CPS)
         end = starts[i] + len(cmd) / CPS
-        live = t < end + (0.3 if done else 1e9)
-        text(ctx, "&gt;", x + 40, ly, 28, "Roboto Mono", ORANGE_L, a)
-        text(ctx, esc(s) + (caret(t) if live else ""), x + 76, ly, 28, "Roboto Mono", WHITE, a)
+        live = t < end + (0.28 if done else 1e9)
+        text(ctx, "&gt;", x + 38, ly, 26, FONT_MONO, ORANGE_L, a)
+        text(ctx, esc(s) + (caret(t) if live else ""), x + 74, ly, 26, FONT_MONO, WHITE, a)
         ly += 52
         if done:
-            d = rise(t, end + 0.3, 0.3)
-            check(ctx, x + 88, ly + 17, 20, rgb("#6fd08c"), a * d, 4)
-            text(ctx, done, x + 116, ly, 26, "Roboto Mono", rgb("#6fd08c"), a * d)
-            ly += 66
-    text(ctx, "Also for Codex, Gemini CLI, Cursor and Antigravity.", 124, 826, 27, "Roboto", WHITE, 0.85 * a)
-    r = rise(t, 0.8, 0.8)
+            d = rise(t, end + 0.22, 0.25)
+            check(ctx, x + 84, ly + 15, 17, rgb("#6fd08c"), a * d, 3.6)
+            text(ctx, done, x + 110, ly, 23, FONT_MONO, rgb("#6fd08c"), a * d)
+            ly += 64
+
+    text(ctx, "Also works in Codex, Gemini CLI, Cursor, and Antigravity.", 124, 724, 24, FONT_SANS, WHITE, 0.78 * a)
+
+    # Right: Concept A mark + Synthesizer + clean typographic URL (no fake button pill)
+    r = rise(t, 0.45, 0.7)
     cx = 1525
-    family_icon(ctx, "synthesizer", cx, 420 + 14 * (1 - r), 210, r)
-    text(ctx, "Synthesizer", cx, 556, 60, "Roboto Medium", WHITE, r, "center")
-    text(ctx, "Free and open source", cx, 634, 27, "Roboto", WHITE, 0.85 * r, "center")
-    u = rise(t, c("cta", "and describe", -0.4), 0.6)
+    family_icon(ctx, "synthesizer", cx, 356 + 10 * (1 - r), 184, r, ring=mix(BLUE_L, WHITE, 0.25))
+    text(ctx, tight("Synthesizer", -1100), cx, 478, 56, FONT_SERIF, WHITE, r, "center")
+    text(ctx, "Free and open source", cx, 558, 24, FONT_SANS, WHITE, 0.78 * r, "center")
+    u = rise(t, c("cta", "free and open source", 0.2), 0.5)
     label = "neurostuff.github.io/synthesizer"
-    tw, th = text_size(ctx, label, 29, "Roboto Medium")
-    rrect(ctx, cx - tw / 2 - 34, 706, tw + 68, th + 34, (th + 34) / 2)
-    rgba(ctx, WHITE, u)
-    ctx.fill()
-    text(ctx, label, cx, 723, 29, "Roboto Medium", BLUE, u, "center")
-    footer(ctx, "Illustrative: the install commands are the ones in the docs; the replies are paraphrased.",
-           0.6 * a, WHITE)
+    tw, _ = text_size(ctx, label, 28, FONT_MED)
+    text(ctx, label, cx, 626, 28, FONT_MED, mix(BLUE_L, WHITE, 0.35), u, "center")
+    hrule(ctx, cx - tw / 2, 666, tw, BLUE_L, 0.65 * u, 2.0)
 
-
-def s_outro(ctx, t):
-    blue_page(ctx, band=250)
-    p = rise(t, 0.2, 0.8)
-    size = 150
-    tw, _ = text_size(ctx, "synthesizer", size * 0.66, "Roboto Light")
-    total = size * 1.28 + tw
-    wordmark(ctx, (W - total) / 2, 300 + 16 * (1 - p), size, p)
-    q = rise(t, c("outro", "part of"), 0.7)
-    text(ctx, "Part of the Neurosynth family", W / 2, 510, 46, "Roboto Light", WHITE, q, "center")
-    r = rise(t, c("outro", "part of", 0.5), 0.7)
-    text(ctx, "neurostuff.github.io/synthesizer", W / 2, 610, 32, "Roboto Medium", ORANGE_L, r, "center")
-    family_row(ctx, H - 125, [rise(t, 0.5 + i * 0.2, 0.6) for i in range(3)], 76, subs=False, gap=110)
+    fb = rise(t, 0.7, 0.6)
+    family_band(ctx, H - 85, fb, fb, fb, size=62)
 
 
 # --------------------------------------------------------------------------- #
-# Schedule
+# Schedule (9 scenes, ~2:05-2:12)
 # --------------------------------------------------------------------------- #
 
-FADE = 0.5
-# (name, scene, narration lines, seconds before the first line, seconds after the last, gap between lines)
-PLAN = [("title", s_title, ["title"], 1.5, 1.6, 0),
-        ("why", s_why, ["why"], 0.7, 0.9, 0),
-        ("manual", s_manual, ["manual"], 0.7, 1.1, 0),
-        ("compose", s_compose, ["compose"], 0.7, 0.9, 0),
-        ("auto", s_auto, ["auto"], 0.7, 1.0, 0),
-        ("intro", s_intro, ["intro"], 0.9, 1.4, 0),
-        ("agent", s_agent, ["agent"], 0.7, 1.1, 0),
-        ("walk1", s_walk1, ["chat", "plan", "protocol", "pilot"], 0.8, 1.0, 0.75),
-        ("judges", s_judges, ["judges"], 0.8, 1.2, 0),
-        ("walk2", s_walk2, ["run"], 0.7, 1.4, 0),
-        ("how", s_how, ["how"], 0.7, 1.2, 0),
-        ("example", s_example, ["example"], 0.8, 2.6, 0),
-        ("maps", s_maps, ["maps"], 0.8, 1.8, 0),
-        ("evidence", s_evidence, ["validation"], 0.8, 2.0, 0),
-        ("cta", s_cta, ["cta"], 0.8, 2.6, 0),
-        ("outro", s_outro, ["outro"], 0.9, 2.4, 0)]
-SCENES, CUES = [], []            # (name, start, end, scene); (seconds, narration key)
+FADE = 0.45
+PLAN = [
+    ("title", s_title, ["title"], 1.1, 1.3, 0),
+    ("compose", s_compose, ["compose"], 0.6, 0.9, 0),
+    ("auto", s_auto, ["auto"], 0.6, 0.9, 0),
+    ("intro", s_intro, ["intro"], 0.7, 1.1, 0),
+    ("agent", s_agent, ["agent"], 0.6, 0.9, 0),
+    ("walk", s_walk, ["chat", "plan", "protocol", "pilot", "run"], 0.6, 1.1, 0.55),
+    ("example", s_example, ["example"], 0.6, 1.6, 0),
+    ("maps", s_maps, ["maps"], 0.6, 1.6, 0),
+    ("cta", s_cta, ["cta"], 0.6, 2.4, 0),
+]
+
+SCENES, CUES = [], []
 _t = 0.0
 for _name, _fn, _keys, _lead, _tail, _gap in PLAN:
     _at = _lead
@@ -1092,6 +845,8 @@ DURATION = SCENES[-1][2]
 
 
 def render(t):
+    global _PROGRESS
+    _PROGRESS = clamp(t / max(1e-6, DURATION))
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
     live = [s for s in SCENES if s[1] <= t < s[2]]
@@ -1103,9 +858,9 @@ def render(t):
             fn(ctx, t - t0)
             ctx.pop_group_to_source()
             ctx.paint_with_alpha(ease((t - t0) / FADE))
-    out = 1 - ease((t - (DURATION - 1.0)) / 1.0)      # fade the last second to navy
+    out = 1 - ease((t - (DURATION - 0.9)) / 0.9)
     if out < 1:
-        rgba(ctx, NAVY, 1 - out)
+        rgba(ctx, DARK_BAND, 1 - out)
         ctx.paint()
     surf.flush()
     return bytes(surf.get_data())
@@ -1116,13 +871,11 @@ def frame(i):
 
 
 def mix_narration(out: Path) -> None:
-    """Place each clip at its cue on one track the length of the video, then normalize it to
-    -16 LUFS for the web. Clips are placed by sample offset: an ffmpeg adelay/amix graph shifted
-    every clip by the first cue's delay."""
     rate = 48000
     track = bytearray(2 * int(round(DURATION * rate)))
     for at, key in CUES:
-        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(AUDIO / CLIPS[key]["file"]), "-af",
+        clip = _active_clip(key)
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(AUDIO / clip["file"]), "-af",
                               f"aresample={rate}", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"],
                              capture_output=True, check=True).stdout
         offset = 2 * int(round(at * rate))
@@ -1134,7 +887,6 @@ def mix_narration(out: Path) -> None:
         fh.setsampwidth(2)
         fh.setframerate(rate)
         fh.writeframes(bytes(track))
-    # Two-pass loudnorm in linear mode: one gain for the whole track, so pauses stay silent.
     target = "I=-16:TP=-1.5:LRA=11"
     probe = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(raw), "-af",
                             f"loudnorm={target}:print_format=json", "-f", "null", "-"],
@@ -1191,7 +943,7 @@ def main():
             still(t, args.still_dir / fname, args.scale)
         print(f"duration {DURATION:.1f}s; wrote {len(jobs)} stills to {args.still_dir}")
         return
-    narrated = bool(CLIPS) and not args.silent
+    narrated = all(_active_clip(k) for _, k in CUES) and not args.silent
     video = args.out.with_suffix(".video.mp4") if narrated else args.out
     n = int(DURATION * FPS)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}",
