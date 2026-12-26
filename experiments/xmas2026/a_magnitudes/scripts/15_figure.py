@@ -1,0 +1,27 @@
+"""figures/magnitudes.png : (A) pooled literature effect vs ENIGMA per region (B) the same regions the coordinate map scored (C) which disorder's profile fits"""
+import json; from magpool import *; import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+BL,OR,INK,MUT,GR='#257de0','#f47230','#191919','#666666','#d9d9d9'; plt.rcParams.update({'font.family':'DejaVu Sans','font.size':9,'text.color':INK,'axes.labelcolor':INK,'xtick.color':MUT,'ytick.color':INK,'axes.edgecolor':GR,'axes.spines.top':False,'axes.spines.right':False})
+T=pd.read_csv(B/'tables/regions_scz.csv'); I=json.load(open(B/'tables/extras_scz.json'))['jackknife_primary']; R0=json.load(open(B/'tables/primary_scz.json')); K=pd.read_csv(B/'tables/mkda_contrast.csv'); S=pd.read_csv(B/'tables/specificity_scz.csv')
+f,ax=plt.subplots(1,3,figsize=(17.5,6.8),gridspec_kw=dict(width_ratios=[1.05,1.15,.9],wspace=.55))
+a=ax[0]; a.plot([-.7,.35],[-.7,.35],color=MUT,lw=1,ls=(0,(4,3)),zorder=1); a.axhline(0,color=GR,lw=.8); a.axvline(0,color=GR,lw=.8)
+for t,c,l in(('cort',BL,'cortical thickness'),('sub',OR,'subcortical volume')):
+    z=T[T.tissue==t]; r=R0['result'][t]; a.scatter(z.enigma,z.g,s=48,color=c,edgecolor='white',lw=1.2,zorder=3,label=f"{l} ({len(z)}): r = {r['r']:.2f}")
+N={('hippo','L'):('hippocampus L',(-26,-14)),('fusiform','R'):('fusiform R',(-34,10)),('insula','L'):('insula L',(-42,-3)),('pal','L'):('pallidum L',(-52,-3)),('pericalcarine','R'):('pericalcarine R',(-76,-3)),('cuneus','R'):('cuneus R',(-46,4)),('put','R'):('putamen R',(8,-3)),('accumb','L'):('accumbens L',(9,-13))}
+for (r,h),(n,o) in N.items():
+    z=T[(T.region==r)&(T.hemi==h)].iloc[0]; a.annotate(n,(z.enigma,z.g),xytext=o,textcoords='offset points',fontsize=8,color=MUT)
+a.set(xlim=(-.62,.3),ylim=(-.68,.36),xlabel="ENIGMA Cohen's d (raw data, thousands of scans)",ylabel='Pooled g from tables in ordinary papers'); a.legend(frameon=False,loc='upper left',fontsize=8.5,handletextpad=.2); a.set_title(f"A  72 schizophrenia papers, {len(T)} regions\nall regions r = {R0['result']['all']['r']:.2f}; dashed line = perfect agreement",loc='left',fontsize=10)
+b=ax[1]; nm=dict(accumb='accumbens',thal='thalamus',amyg='amygdala',caud='caudate',put='putamen',hippo='hippocampus',insula='insula',parsopercularis='pars opercularis',lateralorbitofrontal='lateral orbitofrontal',superiortemporal='superior temporal',fusiform='fusiform',inferiortemporal='inferior temporal',middletemporal='middle temporal',superiorfrontal='superior frontal')
+K=pd.concat([K[K.tissue=='sub'].sort_values('mkda_pct',ascending=False),K[K.tissue=='cort'].sort_values(['mkda_pct','enigma'],ascending=[False,True])]); yy=[i+(1 if t=='cort' else 0) for i,t in enumerate(K.tissue)]; b.axvline(0,color=GR,lw=.8)
+for y,z in zip(yy,K.itertuples()):
+    b.plot([z.lo,z.hi],[y,y],color=BL if z.tissue=='cort' else OR,lw=2,alpha=.45,solid_capstyle='round',zorder=2); b.scatter(z.g,y,s=46,color=BL if z.tissue=='cort' else OR,edgecolor='white',lw=1,zorder=3); b.scatter(z.enigma,y,s=34,facecolor='white',edgecolor=INK,lw=1.3,marker='D',zorder=4)
+    b.text(.33,y,f"{z.mkda_pct:.0f}%" if z.mkda_pct>=1 or z.mkda_pct==0 else f"{z.mkda_pct:.1f}%",ha='right',va='center',fontsize=8.5,color=INK if z.mkda_pct>=2 else MUT,fontweight='bold' if z.mkda_pct>=2 else 'normal')
+b.set_yticks(yy); b.set_yticklabels([nm[z.region]+('' if z.hemi=='LR mean' else ' '+z.hemi) for z in K.itertuples()]); b.invert_yaxis(); b.set_xlim(-.9,.34); b.set_xlabel('Effect size, patients minus controls'); b.tick_params(axis='y',length=0); b.text(.33,-1.0,'coordinate map:\n% significant',ha='right',va='bottom',fontsize=8,color=MUT)
+b.scatter([],[],s=46,color=MUT,label='pooled from tables (line: 95% interval)'); b.scatter([],[],s=34,facecolor='white',edgecolor=INK,lw=1.3,marker='D',label='ENIGMA'); b.legend(frameon=False,loc='upper center',bbox_to_anchor=(.45,-.09),ncol=2,fontsize=8.5,handletextpad=.2); b.set_title('B  Regions scored in the 115-study coordinate map\n(cortex: ENIGMA\'s 12 largest effects)',loc='left',fontsize=10,pad=26)
+c=ax[2]; o=S[(S.one_per_disorder==1)|(S.profile=='generic')]; lab=dict(scz='schizophrenia',bipolar='bipolar',ocd='OCD',mdd='major depression',generic='mean of the other ten',anorexia='anorexia',antisocial='antisocial',epilepsy_all='epilepsy',parkinsons="Parkinson's",adhd='ADHD',asd='autism'); lab['22q11']='22q11 deletion'
+od=o[o.part=='all'].sort_values('r',ascending=False).profile.tolist(); c.axvline(0,color=GR,lw=.8)
+for t,co,off in(('cort',BL,-.13),('sub',OR,.13)):
+    z=o[o.part==t].set_index('profile')
+    for i,p in enumerate(od): c.plot([z.lo[p],z.hi[p]],[i+off]*2,color=co,lw=2,alpha=.35,solid_capstyle='round'); c.scatter(z.r[p],i+off,s=42,color=co,edgecolor='white',lw=1,zorder=3)
+c.scatter([],[],s=42,color=BL,label='cortex'); c.scatter([],[],s=42,color=OR,label='subcortex'); c.legend(frameon=False,loc='upper center',bbox_to_anchor=(.45,-.115),ncol=2,fontsize=8.5,handletextpad=.2)
+c.set_yticks(range(len(od))); c.set_yticklabels([lab[p] for p in od]); c.get_yticklabels()[0].set_fontweight('bold'); c.invert_yaxis(); c.tick_params(axis='y',length=0); c.set_xlim(-.85,1.02); c.set_xlabel('Correlation of the pooled profile with each\nENIGMA disorder (line: 95% bootstrap interval)'); c.set_title('C  Best match: schizophrenia in subcortex\n(OCD close behind), bipolar in cortex',loc='left',fontsize=10)
+f.savefig(B/'figures/magnitudes.png',dpi=170,bbox_inches='tight',facecolor='white')
