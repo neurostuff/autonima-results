@@ -85,3 +85,23 @@ year, checked on coordinates.
 
 Also added as exploratory, not part of the decision: how well the pipeline map, against the expert map itself,
 predicts the expert papers the pipeline did NOT use (held-out expert papers, no shared noise).
+
+**2026-12-25 22:07 UTC, after the main ceiling result was known (exploratory).** The ceiling is evaluated at the
+pipeline's own overlap with the experts, which would excuse a pipeline that simply missed papers. To see what overlap
+independent human teams really have, I read the included-studies tables of seven open-access meta-analyses that ask the
+same question as a benchmark target (alcohol gray matter, reappraisal, PTSD gray matter) or as each other (working
+memory), and compared their paper lists with each other and with the benchmark's. No outcome was predicted for this.
+Also changed: the fixed plan's direct split-truth/literature estimate is reported as a check of the model
+(`tables/check_design.csv`), not as a separate headline.
+
+**2026-12-26 06:45 UTC, after all main results were known.** Secondary and exploratory additions, none of which changes
+the decision rule or the primary number:
+- Expert ids that are not PMIDs were first matched to pipeline papers on coordinates alone. That gave false matches, so a
+  matching first-author surname is now required (six matches kept, `tables/expert_id_aliases.csv`). Scripts 03, 04, 09 and
+  11 had partly run on the earlier version and were rerun. The primary number did not move; the synthetic second team went
+  from 0.984 to 0.976 and the count of targets below the 5th percentile from 12 to 13, which is resampling noise.
+- `14_sensitivity.py`: the ceiling given the papers actually shared, and at 75% overlap. `15_arms_pool.py`: planned tiers
+  and search-only arms, plus the replicate percentile with the ceiling's own error added. `16_robust_vs_strength.py`: are
+  robust voxels also the ones that replicate inside the expert literature?
+- The multiverse adds a count with one vote per search family, because the three `-ns-rec*` runs share every coordinate.
+- The lab's retest replicates could not be included: their studysets are not in the repository.
