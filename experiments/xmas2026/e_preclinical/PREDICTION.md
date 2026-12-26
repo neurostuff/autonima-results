@@ -3,10 +3,11 @@
 Written 2026-12-25 (UTC), before drawing a paper sample, before choosing a benchmark, before any extraction.
 
 ## Question
-The strategy note names preclinical animal neuroscience as the next domain because "outcomes live in
-tables (group, dose, n, mean +/- SEM), several comparisons per paper". Is that true? If not, can a model
+Do the results of rodent behavioural papers live in tables (group, dose, n, mean, spread), where a table-reading
+pipeline could use them? If not, can a model
 recover the numbers from figures well enough to feed a meta-analysis, and does it pick the comparisons a
 human reviewer picks?
+(The wording of this section was edited on 2026-12-26. The question, measures and thresholds are unchanged.)
 
 ## Part 1: where the numbers are
 Unit: one primary behavioural outcome per paper (the named stratum assay; first experiment that reports it).
