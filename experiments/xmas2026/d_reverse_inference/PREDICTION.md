@@ -60,3 +60,17 @@ AUC 0.70. BF >= 3: 20% real vs 7% shuffled. Geometric mean BF about 1.6. No dete
   WEAK = lower bound above 1 but not SUPPORTED; NOT SUPPORTED = lower bound at or below 1.
 - The within-domain shuffle is reported right beside the headline AUC (requested by the coordinator). Because small
   domains produce many same-concept ties, both AUCs are also given over differing concepts only.
+
+## Deviations (2026-12-25, decided after reading 50 claims for coding quality, before any claim was scored)
+- Matched peaks lying more than 15 mm outside the atlas mask of the claimed region are dropped, and the mask is used if none
+  remains. Reason: tables contain sign errors (a fusiform peak at y = +52) and very wide clusters, and one table was misparsed.
+  Results with every matched peak kept as printed are reported as a sensitivity check.
+- Added at the coordinator's request, after coders reported uneven claim counts: AUC with equal weight per paper, AUC without
+  `implied` glosses, and AUC without claims whose process shares a domain with the task's designed process.
+- The double-coding check turned out to measure the consistency of one model with itself (F1 0.91), so it cannot show that claims
+  are correct. A 50-claim reading against the text was added as a rough validity check.
+- Only aggregates are published. No claim-level table is committed, not even an anonymous one.
+- Tool verdicts gained a specificity test (NOT SPECIFIC = a process from another domain scores as high) and a NOT TESTABLE class
+  for claims resting on absent activity. This followed feedback from the tool demo on 3 held-out papers and was coded while the
+  audit was still being scored, before its results were read. The audit keeps the verdict classes fixed above; the tool's own
+  classes are reported separately in `tables/tool_calibration.json`.
