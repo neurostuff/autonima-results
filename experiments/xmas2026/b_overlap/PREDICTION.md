@@ -54,3 +54,19 @@ labelled, against the groupings the dementia review's own authors made.
 Confirmed 8% (range 4-15%), confirmed+probable 15%. Maps barely move under layer 2 (r2 > .97) and are not
 distinguishable from random merging. Layer 1 moves them far more and inflates false positives substantially;
 layer 2 inflates little. So I expect the literal bet to be killed on "does it matter" and layer 1 to be the finding.
+
+## Deviations (added 2026-12-25, after the results were in; nothing above this line was changed)
+- Adjudication was done by separate reader agents, in batches, all with one fixed prompt. I read the confirmed pairs and the close calls
+  myself and moved four: two from confirmed to probable, one from probable to confirmed, and one added on the strength of its copied coordinates.
+- Pairs whose only link is one minor shared author (628) were sampled (120 read), not all read.
+- 1,000 random merges were used for the confirmed bound; 250 for the two looser bounds; 200 for the within-paper merges.
+- Added after planning: a null that merges same-lab papers judged to have different people, and a null that merges papers of matched size
+  (overlapping papers report more foci than average, so a plain random merge was too easy a comparison).
+- Similarity for the simulation excludes the five confirmed pairs that were found through their coordinates; including them would be circular.
+- A first simulation run was thrown away: its calibration compared papers against others of a different size, which set the copied share too low
+  (to zero in one target). The rerun uses size-matched baselines. The discarded outputs are in `work/sim_uncalibrated_baseline/`.
+- The simulation covers 14 of the 35 targets (at least one per review), on every second voxel in each direction, with 1,000 maps per
+  paper-level scenario and 500 per contrast-level scenario.
+- 2026-12-26: added a ceiling analysis (`scripts/14b_ceiling.py`) after the main results were known. It treats every undecidable pair as sharing
+  participants, because the overlap count is a floor and "no effect at the floor" does not mean "no effect".
+- 2026-12-26: files that name the papers in a pair were moved out of the public folder; all numbers were recomputed afterwards and did not change.
