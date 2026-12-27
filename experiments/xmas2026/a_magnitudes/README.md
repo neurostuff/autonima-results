@@ -1,6 +1,6 @@
 # Bet A, "Magnitudes": can tables in ordinary papers rebuild ENIGMA?
 
-**Question.** ENIGMA pools raw scans from thousands of people and reports an effect size (Cohen's d, patients minus controls) for each brain
+**Question.** ENIGMA measures scans from thousands of people the same way at many sites, pools the results and reports an effect size (Cohen's d, patients minus controls) for each brain
 region. Can the same map be rebuilt from numbers already printed in open-access papers (mean, SD, n, t, F, p), which nobody pools across regions?
 
 ![Pooled literature effects against ENIGMA](figures/magnitudes.png)
